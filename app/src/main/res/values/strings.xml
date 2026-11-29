@@ -43,4 +43,9 @@
     <string name="rewind">ترجيع</string>
     <string name="play_pause">تشغيل / إيقاف مؤقت</string>
     <string name="forward">تقديم</string>
+    <string name="shahid">شاهد</string>
+    <string name="console_button">🎮 بلايستيشن · HDMI %1$d</string>
+    <string name="console_pick_title">البلايستيشن شابك على أي منفذ HDMI؟</string>
+    <string name="console_hint">اضغط مطوّل على زر البلايستيشن لتغيير منفذ HDMI</string>
+    <string name="app_failed">ما قدرت أفتح التطبيق. تأكد إنه مثبّت على التلفزيون.</string>
 </resources>

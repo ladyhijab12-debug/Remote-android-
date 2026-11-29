@@ -240,6 +240,22 @@
                 android:text="Netflix"
                 android:textColor="#FFE50914"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/app_shahid"
+                style="@style/RemoteKey.Small"
+                android:text="@string/shahid"
+                android:textColor="#FF2ECC71"
+                android:textStyle="bold" />
         </LinearLayout>
+
+        <!-- one tap to the console / any device on HDMI; long-press picks the port -->
+        <TextView
+            android:id="@+id/key_console"
+            style="@style/RemoteKey.Small"
+            android:layout_width="match_parent"
+            android:layout_weight="0"
+            android:textColor="#FF4C8DFF"
+            android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

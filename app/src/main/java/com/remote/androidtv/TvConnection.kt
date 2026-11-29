@@ -179,7 +179,10 @@ object TvConnection {
         runCatching { controller?.press(key, action) }
     }
 
-    fun launch(app: TvApp) = io.execute { runCatching { controller?.launch(app) } }
+    fun launch(app: TvApp, callback: (Boolean) -> Unit = {}) = io.execute {
+        val ok = runCatching { controller?.launch(app) ?: error("Not connected") }.isSuccess
+        main.post { callback(ok) }
+    }
 
     fun disconnect() = io.execute {
         controller?.close()

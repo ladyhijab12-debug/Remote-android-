@@ -47,6 +47,9 @@ class SamsungClient(
     @Volatile private var connected = false
     @Volatile private var closedByUs = false
     private var playing = false
+    @Volatile private var installedApps: CountDownLatch? = null
+    @Volatile private var installedAppsJson: String? = null
+    private val appIds = mutableMapOf<TvApp, String>()
 
     override val isConnected: Boolean get() = connected
 
@@ -82,6 +85,10 @@ class SamsungClient(
                     "ms.channel.unauthorized" -> {
                         failure = SamsungDeniedException("TV refused the connection")
                         done.countDown()
+                    }
+                    "ed.installedApp.get" -> {
+                        installedAppsJson = text
+                        installedApps?.countDown()
                     }
                     "ms.channel.timeOut" -> {
                         failure = SamsungDeniedException("Nobody accepted the prompt on the TV")
@@ -143,7 +150,26 @@ class SamsungClient(
         )
     }
 
-    override fun launch(app: TvApp) = launchApp(app.samsungAppId)
+    override fun launch(app: TvApp) {
+        val id = app.samsungAppId ?: appIds[app] ?: findInstalledApp(app.samsungNames)?.also { appIds[app] = it }
+            ?: throw IOException("${app.name} is not installed on the TV")
+        launchApp(id)
+    }
+
+    /** Asks the TV for its installed apps and returns the ID of the first whose name contains one of [names]. */
+    fun findInstalledApp(names: List<String>, timeoutMs: Long = 4000): String? {
+        val latch = CountDownLatch(1)
+        installedApps = latch
+        installedAppsJson = null
+        send("""{"method":"ms.channel.emit","params":{"event":"ed.installedApp.get","to":"host"}}""")
+        if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) return null
+        val json = installedAppsJson ?: return null
+        return Regex("\\{[^{}]*\\}").findAll(json).map { it.value }.firstNotNullOfOrNull { entry ->
+            val name = jsonString(entry, "name") ?: return@firstNotNullOfOrNull null
+            val id = jsonString(entry, "appId") ?: return@firstNotNullOfOrNull null
+            id.takeIf { names.any { n -> name.contains(n, ignoreCase = true) } }
+        }
+    }
 
     fun launchApp(appId: String) = send(
         """{"method":"ms.channel.emit","params":{"event":"ed.apps.launch","to":"host",""" +

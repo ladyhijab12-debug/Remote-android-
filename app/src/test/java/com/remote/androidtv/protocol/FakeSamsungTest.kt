@@ -64,6 +64,32 @@ class FakeSamsungTest {
         c.close()
     }
 
+    @Test fun findsShahidAmongInstalledApps() {
+        tv.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                webSocket.send("""{"event":"ms.channel.connect","data":{"id":"x"}}""")
+            }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                if (text.contains("ed.installedApp.get")) {
+                    webSocket.send(
+                        """{"data":{"data":[{"appId":"111299001912","app_type":2,"name":"YouTube"},""" +
+                            """{"appId":"3201908019041","app_type":2,"name":"Shahid"}]},"event":"ed.installedApp.get","from":"host"}""",
+                    )
+                } else {
+                    received.add(text)
+                }
+            }
+        }))
+        val c = client(token = null)
+        c.connect(timeoutMs = 5000)
+        c.launch(TvApp.SHAHID)
+        val launch = received.poll(5, TimeUnit.SECONDS)!!
+        assertTrue(launch, launch.contains("\"appId\":\"3201908019041\"") && launch.contains("ed.apps.launch"))
+        c.press(RemoteKey.hdmi(2))
+        assertTrue(received.poll(5, TimeUnit.SECONDS)!!.contains("KEY_HDMI2"))
+        c.close()
+    }
+
     @Test fun sendsSavedToken() {
         tvAnswers("""{"event":"ms.channel.connect","data":{"id":"x"}}""")
         val c = client(token = "555")

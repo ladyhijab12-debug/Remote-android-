@@ -5,7 +5,10 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.content.Context
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.remote.androidtv.protocol.KeyAction
 import com.remote.androidtv.protocol.RemoteKey
@@ -46,12 +49,19 @@ class RemoteActivity : AppCompatActivity(), TvConnection.StateListener {
             R.id.key_forward to RemoteKey.FAST_FORWARD,
         ).forEach { (id, key) -> bindKey(findViewById(id), key) }
 
-        findViewById<View>(R.id.app_youtube).setOnClickListener {
-            it.haptic(); TvConnection.launch(TvApp.YOUTUBE)
+        mapOf(
+            R.id.app_youtube to TvApp.YOUTUBE,
+            R.id.app_netflix to TvApp.NETFLIX,
+            R.id.app_shahid to TvApp.SHAHID,
+        ).forEach { (id, app) ->
+            findViewById<View>(id).setOnClickListener {
+                it.haptic()
+                TvConnection.launch(app) { ok ->
+                    if (!ok) Toast.makeText(this, R.string.app_failed, Toast.LENGTH_LONG).show()
+                }
+            }
         }
-        findViewById<View>(R.id.app_netflix).setOnClickListener {
-            it.haptic(); TvConnection.launch(TvApp.NETFLIX)
-        }
+        setUpConsoleButton(findViewById(R.id.key_console))
         status.setOnClickListener { reconnect() }
     }
 
@@ -131,9 +141,39 @@ class RemoteActivity : AppCompatActivity(), TvConnection.StateListener {
         }
     }
 
+    /** Tap: switch the TV to the HDMI port the console is on. Long-press: choose that port. */
+    private fun setUpConsoleButton(button: TextView) {
+        val prefs = getSharedPreferences("remote_prefs", Context.MODE_PRIVATE)
+        fun port() = prefs.getInt(KEY_CONSOLE_PORT, 1)
+        fun refresh() { button.text = getString(R.string.console_button, port()) }
+        refresh()
+        button.setOnClickListener {
+            it.haptic()
+            TvConnection.press(RemoteKey.hdmi(port()))
+        }
+        button.setOnLongClickListener {
+            it.haptic()
+            val ports = arrayOf("HDMI 1", "HDMI 2", "HDMI 3", "HDMI 4")
+            AlertDialog.Builder(this)
+                .setTitle(R.string.console_pick_title)
+                .setSingleChoiceItems(ports, port() - 1) { dialog, which ->
+                    prefs.edit().putInt(KEY_CONSOLE_PORT, which + 1).apply()
+                    refresh()
+                    dialog.dismiss()
+                    TvConnection.press(RemoteKey.hdmi(which + 1))
+                }
+                .show()
+            true
+        }
+        if (!prefs.contains(KEY_CONSOLE_PORT)) {
+            Toast.makeText(this, R.string.console_hint, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun View.haptic() = performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
 
     private companion object {
         const val LONG_PRESS_MS = 500L
+        const val KEY_CONSOLE_PORT = "console_hdmi_port"
     }
 }

@@ -110,8 +110,13 @@ def transcribe_local(path: str, language: str | None, model: str = "small") -> d
         from faster_whisper import WhisperModel
     except ImportError:
         fail("faster-whisper not installed (pip install faster-whisper)")
+    import numpy as np
+    # Decode with ffmpeg ourselves: faster-whisper's PyAV decoder breaks on some av versions.
+    pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-f", "s16le",
+                          "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True).stdout
+    audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0
     m = WhisperModel(model, device="auto", compute_type="int8")
-    segs, info = m.transcribe(path, language=language, vad_filter=True)
+    segs, info = m.transcribe(audio, language=language, vad_filter=True)
     text = " ".join(s.text.strip() for s in segs)
     return {"text": text, "language": info.language, "duration": round(info.duration, 1)}
 

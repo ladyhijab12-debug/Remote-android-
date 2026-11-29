@@ -24,7 +24,8 @@ class FakeSamsungTest {
     private val closedPort = ServerSocket(0).use { it.localPort }
 
     @Before fun setUp() { tv = MockWebServer().apply { start() } }
-    @After fun tearDown() = tv.shutdown()
+    /** MockWebServer can time out shutting down while a WebSocket is still open; that is not a test failure. */
+    @After fun tearDown() { runCatching { tv.shutdown() } }
 
     private fun tvAnswers(firstEvent: String) {
         tv.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {

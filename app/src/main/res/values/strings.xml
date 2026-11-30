@@ -43,4 +43,7 @@
     <string name="rewind">ترجيع</string>
     <string name="play_pause">تشغيل / إيقاف مؤقت</string>
     <string name="forward">تقديم</string>
+    <string name="ir_button">ريموت بالأشعة تحت الحمراء (IR) — بدون واي فاي</string>
+    <string name="ir_pick_brand">ماركة التلفزيون</string>
+    <string name="ir_connected">● ريموت IR · وجّه الجوال للتلفزيون</string>
 </resources>

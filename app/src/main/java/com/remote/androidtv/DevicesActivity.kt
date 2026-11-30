@@ -14,6 +14,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.remote.androidtv.ir.IrProfile
 import com.remote.androidtv.protocol.PairingClient
 import com.remote.androidtv.protocol.TvBrand
 
@@ -50,6 +51,12 @@ class DevicesActivity : AppCompatActivity() {
         findViewById<Button>(R.id.connect_button).setOnClickListener {
             val host = ipInput.text.toString().trim()
             if (host.isEmpty()) ipInput.error = getString(R.string.enter_ip) else connect(host, null, null)
+        }
+
+        // Phones with an IR blaster (Xiaomi, Redmi, POCO, …) can control any TV of a supported brand directly.
+        findViewById<Button>(R.id.ir_button).apply {
+            visibility = if (TvConnection.hasIrBlaster) View.VISIBLE else View.GONE
+            setOnClickListener { pickIrBrand() }
         }
 
         discovery = TvDiscovery(this) { devices ->
@@ -105,6 +112,16 @@ class DevicesActivity : AppCompatActivity() {
                 TvConnection.Result.WrongCode -> setBusy(false, null)
             }
         }
+    }
+
+    private fun pickIrBrand() {
+        val profiles = IrProfile.values()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.ir_pick_brand)
+            .setItems(profiles.map { it.label }.toTypedArray()) { _, i ->
+                connect(profiles[i].name, "${profiles[i].label} (IR)", TvBrand.IR)
+            }
+            .show()
     }
 
     private fun startPairing(host: String, name: String?) {

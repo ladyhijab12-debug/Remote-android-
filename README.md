@@ -3,6 +3,7 @@
 تطبيق أندرويد للجوال يتحكم عبر الواي فاي في:
 - تلفزيونات **Android TV / Google TV** (سوني، TCL، شاومي، فيليبس، …) بنفس بروتوكول ريموت Google الرسمي.
 - تلفزيونات **Samsung** الذكية (Tizen، موديلات 2016 وأحدث).
+- **ريموت بالأشعة تحت الحمراء (IR)** من جوالات شاومي / ريدمي / بوكو (وأي جوال فيه منفذ IR): يتحكم في تلفزيونات Samsung و LG و Sony و Philips حتى القديمة، بدون واي فاي.
 
 ما يحتاج وضع المطوّر ولا ADB.
 
@@ -41,4 +42,5 @@
 - `protocol/Proto.kt` — tiny hand-written protobuf encoder/decoder (no protobuf toolchain needed).
 - `protocol/CertificateManager.kt` — generates the client certificate once (BouncyCastle) and keeps it in app storage, so the TV stays paired.
 - `protocol/SamsungClient.kt` — Samsung Tizen WebSocket API (wss 8002, falls back to ws 8001); the TV asks the user to allow the app once and returns a token that is saved for later. Samsung TVs are discovered with SSDP.
+- `ir/IrProtocol.kt`, `ir/IrProfile.kt`, `ir/IrController.kt` — IR blaster mode (ConsumerIrManager): NEC (LG), Samsung32, Sony SIRC 12/15-bit and Philips RC6 encoders plus each brand's button codes; holding a button resends its frame.
 - `app/src/test/.../FakeTvTest.kt`, `FakeSamsungTest.kt` — run pairing and remote sessions against simulated TVs.

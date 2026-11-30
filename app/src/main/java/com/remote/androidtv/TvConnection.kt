@@ -2,9 +2,12 @@ package com.remote.androidtv
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.hardware.ConsumerIrManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import com.remote.androidtv.ir.IrController
+import com.remote.androidtv.ir.IrProfile
 import com.remote.androidtv.protocol.CertificateManager
 import com.remote.androidtv.protocol.DeviceInfo
 import com.remote.androidtv.protocol.KeyAction
@@ -42,6 +45,7 @@ object TvConnection {
     private lateinit var certs: CertificateManager
     private lateinit var device: DeviceInfo
     private lateinit var prefs: SharedPreferences
+    private var irManager: ConsumerIrManager? = null
     private var controller: TvController? = null
     private var pairing: PairingClient? = null
     private val listeners = mutableSetOf<StateListener>()
@@ -62,7 +66,12 @@ object TvConnection {
         certs = CertificateManager(File(context.filesDir, "atvremote.p12"))
         device = DeviceInfo(model = Build.MODEL, vendor = Build.MANUFACTURER, appVersion = BuildConfigVersion.NAME)
         prefs = context.getSharedPreferences("tv_tokens", Context.MODE_PRIVATE)
+        irManager = (context.getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager)
+            ?.takeIf { it.hasIrEmitter() }
     }
+
+    /** True on phones with an IR blaster (most Xiaomi / Redmi / POCO phones). */
+    val hasIrBlaster: Boolean get() = irManager != null
 
     fun addListener(l: StateListener) { listeners += l }
     fun removeListener(l: StateListener) { listeners -= l }
@@ -94,6 +103,7 @@ object TvConnection {
             val result = when (actual) {
                 TvBrand.ANDROID_TV -> connectAndroid(host)
                 TvBrand.SAMSUNG -> connectSamsung(host)
+                TvBrand.IR -> connectIr(host)
             }
             main.post {
                 if (result == Result.Ok) notifyConnection(true)
@@ -134,6 +144,13 @@ object TvConnection {
         } catch (e: Exception) {
             Result.Failed(e)
         }
+    }
+
+    private fun connectIr(profileName: String): Result {
+        val ir = irManager ?: return Result.Failed(IllegalStateException("No IR blaster"))
+        val profile = runCatching { IrProfile.valueOf(profileName) }.getOrElse { return Result.Failed(it) }
+        controller = IrController(profile) { freq, pattern -> ir.transmit(freq, pattern) }
+        return Result.Ok
     }
 
     /** Android TV only: asks the TV to show a pairing code. */

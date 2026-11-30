@@ -33,7 +33,8 @@ enum class TvApp(val androidLink: String, val samsungAppId: String) {
     NETFLIX("https://www.netflix.com/title", "11101200001"),
 }
 
-enum class TvBrand { ANDROID_TV, SAMSUNG }
+/** IR = through the phone's IR blaster; the connection's host is then the [com.remote.androidtv.ir.IrProfile] name. */
+enum class TvBrand { ANDROID_TV, SAMSUNG, IR }
 
 /** A connected TV of any brand. Methods do network I/O: call them off the main thread. */
 interface TvController : Closeable {

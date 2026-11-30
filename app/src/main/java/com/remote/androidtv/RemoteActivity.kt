@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.remote.androidtv.protocol.KeyAction
 import com.remote.androidtv.protocol.RemoteKey
 import com.remote.androidtv.protocol.TvApp
+import com.remote.androidtv.protocol.TvBrand
 
 class RemoteActivity : AppCompatActivity(), TvConnection.StateListener {
 
@@ -53,6 +54,8 @@ class RemoteActivity : AppCompatActivity(), TvConnection.StateListener {
             it.haptic(); TvConnection.launch(TvApp.NETFLIX)
         }
         status.setOnClickListener { reconnect() }
+        // An IR remote can't open apps by name.
+        if (TvConnection.brand == TvBrand.IR) findViewById<View>(R.id.app_row).visibility = View.GONE
     }
 
     override fun onStart() {
@@ -68,7 +71,11 @@ class RemoteActivity : AppCompatActivity(), TvConnection.StateListener {
     }
 
     override fun onConnectionChanged(connected: Boolean) {
-        status.setText(if (connected) R.string.connected else R.string.disconnected_tap)
+        status.setText(when {
+            !connected -> R.string.disconnected_tap
+            TvConnection.brand == TvBrand.IR -> R.string.ir_connected
+            else -> R.string.connected
+        })
         status.isActivated = connected
     }
 

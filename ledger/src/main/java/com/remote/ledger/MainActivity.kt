@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -28,6 +29,26 @@ class MainActivity : AppCompatActivity() {
 
     private var period = Period.MONTH
     private lateinit var stats: LinearLayout
+    private lateinit var cloudCard: LinearLayout
+
+    /** New backup file (the user picks Google Drive in the file picker). */
+    private val createCloudFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            CloudBackup.link(this, uri)
+            CloudBackup.requestSave(this, 0)
+            Toast.makeText(this, "تربط ✅ دابا كل تبديل كيتحفظ فـ Drive", Toast.LENGTH_LONG).show()
+            refreshCloud()
+        }
+    }
+
+    /** Existing backup (new phone): link to it and bring its operations back. */
+    private val openCloudFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            CloudBackup.link(this, uri)
+            refreshCloud()
+            startActivity(Intent(this, ImportActivity::class.java).setAction(Intent.ACTION_VIEW).setData(uri))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +90,8 @@ class MainActivity : AppCompatActivity() {
             addWeighted(Ui.button(this@MainActivity, "🚚  الفورنيسورات") { openList(ListActivity.MODE_SUPPLIERS) }, 0)
         })
         col.addFull(Ui.button(this, "📋  كل العمليات") { openList(ListActivity.MODE_ALL) })
+        cloudCard = Ui.column(this, 14).apply { background = Ui.cardBackground(this@MainActivity) }
+        col.addFull(cloudCard, 16)
         col.addFull(Ui.row(this).apply {
             addWeighted(Ui.button(this@MainActivity, "🤖  النص ديال Claude", Ui.DIM) { showClaudeText() }, 0)
             addWeighted(Ui.button(this@MainActivity, "💾  نسخة احتياطية", Ui.DIM) { exportBackup() }, 0)
@@ -80,7 +103,70 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        CloudBackup.onStatusChanged = { refreshCloud() }
         refresh()
+        refreshCloud()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        CloudBackup.onStatusChanged = null
+    }
+
+    private fun refreshCloud() {
+        val st = CloudBackup.status(this)
+        cloudCard.removeAllViews()
+        cloudCard.addView(Ui.text(this, "☁️ الحفظ فـ Google Drive", 16f, bold = true))
+        if (!st.linked) {
+            cloudCard.addView(Ui.text(this,
+                "مازال ما مربوطش. ربطو مرة وحدة وكل عملية غادي تتحفظ بوحدها فـ Drive ديال الجيميل ديالك، " +
+                    "باش إلا ضاع ولا تبدّل التليفون ما تضيع حتى حاجة.", 13f, Ui.DIM))
+            cloudCard.addFull(Ui.button(this, "🔗  ربط مع Google Drive", Ui.GREEN) { askLink() })
+            return
+        }
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+        val last = if (st.lastOk == 0L) "مازال" else java.time.Instant.ofEpochMilli(st.lastOk)
+            .atZone(java.time.ZoneId.systemDefault()).format(fmt)
+        cloudCard.addView(Ui.text(this, "الملف: ${st.fileName}", 13f, Ui.DIM))
+        if (st.error != null) {
+            cloudCard.addView(Ui.text(this, "⚠️ آخر حفظ ما دازش: ${st.error}\nتأكد من الأنترنيت ولا عاود الربط.", 13f, Ui.RED))
+        }
+        cloudCard.addView(Ui.text(this, "✅ آخر حفظ: $last", 13f, Ui.GREEN))
+        cloudCard.addFull(Ui.row(this).apply {
+            addWeighted(Ui.button(this@MainActivity, "⬆️  احفظ دابا") {
+                CloudBackup.requestSave(this@MainActivity, 0)
+                Toast.makeText(this@MainActivity, "كنحفظ…", Toast.LENGTH_SHORT).show()
+            }, 0)
+            addWeighted(Ui.button(this@MainActivity, "⚙️  خيارات", Ui.DIM) { cloudOptions() }, 0)
+        })
+    }
+
+    private fun askLink() {
+        AlertDialog.Builder(this)
+            .setTitle("ربط مع Google Drive")
+            .setMessage("فالصفحة لي غادي تحل، اختار «Drive» من القائمة (☰) ومن بعد الدوسي لي بغيتي.")
+            .setPositiveButton("نسخة جديدة") { _, _ -> createCloudFile.launch("hisabati.txt") }
+            .setNeutralButton("عندي نسخة قديمة (تليفون جديد)") { _, _ -> openCloudFile.launch(arrayOf("text/*", "application/*")) }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun cloudOptions() {
+        AlertDialog.Builder(this)
+            .setItems(arrayOf("📥 رجّع العمليات من الملف ديال Drive", "🔗 ربط مع ملف آخر", "✖️ فك الربط")) { _, which ->
+                when (which) {
+                    0 -> CloudBackup.linkedUri(this)?.let {
+                        startActivity(Intent(this, ImportActivity::class.java).setAction(Intent.ACTION_VIEW).setData(it))
+                    }
+                    1 -> askLink()
+                    2 -> AlertDialog.Builder(this)
+                        .setMessage("نفك الربط؟ الملف لي فـ Drive كيبقى، غير ما بقاش كيتحدّث.")
+                        .setPositiveButton("فك") { _, _ -> CloudBackup.unlink(this); refreshCloud() }
+                        .setNegativeButton("لا", null)
+                        .show()
+                }
+            }
+            .show()
     }
 
     private fun openList(mode: String) =

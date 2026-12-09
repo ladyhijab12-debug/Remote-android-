@@ -10,7 +10,11 @@ import com.remote.ledger.core.TxType
 import java.time.LocalDate
 
 /** All operations live in one SQLite table on the phone. */
-class LedgerDb private constructor(context: Context) : SQLiteOpenHelper(context, "ledger.db", null, 1) {
+class LedgerDb private constructor(private val appContext: Context) :
+    SQLiteOpenHelper(appContext, "ledger.db", null, 1) {
+
+    /** Every change is copied to the cloud file, if one is linked. */
+    private fun changed() = CloudBackup.requestSave(appContext)
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -78,11 +82,13 @@ class LedgerDb private constructor(context: Context) : SQLiteOpenHelper(context,
         }
     }
 
-    fun add(e: Entry): Long = writableDatabase.insert("entries", null, values(e.copy(importKey = freeKey(e, -1))))
+    fun add(e: Entry): Long =
+        writableDatabase.insert("entries", null, values(e.copy(importKey = freeKey(e, -1)))).also { changed() }
 
     fun update(e: Entry) {
         val v = values(e.copy(importKey = freeKey(e, e.id))).apply { remove("created") }
         writableDatabase.update("entries", v, "id = ?", arrayOf(e.id.toString()))
+        changed()
     }
 
     /** Adds what is new; entries whose import key is already there are skipped. Returns (added, skipped). */
@@ -98,11 +104,13 @@ class LedgerDb private constructor(context: Context) : SQLiteOpenHelper(context,
         } finally {
             db.endTransaction()
         }
+        if (added > 0) changed()
         return added to entries.size - added
     }
 
     fun delete(id: Long) {
         writableDatabase.delete("entries", "id = ?", arrayOf(id.toString()))
+        changed()
     }
 
     /** Renames a customer/supplier everywhere (fixes "Ahmed" vs "أحمد"). */

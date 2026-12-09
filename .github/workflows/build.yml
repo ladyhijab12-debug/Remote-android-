@@ -25,25 +25,34 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
+      - name: Build debug APKs
         run: |
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk TV-Remote.apk
+          cp ledger/build/outputs/apk/debug/ledger-debug.apk Hisabati.apk
+      - name: Ledger unit tests
+        run: ./gradlew --no-daemon :ledger:testDebugUnitTest
       - uses: actions/upload-artifact@v4
         with:
           name: AndroidTvRemote-apk
           path: TV-Remote.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hisabati-apk
+          path: Hisabati.apk
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag || github.ref_name }}
           target_commitish: ${{ github.sha }}
-          name: TV Remote ${{ inputs.release_tag || github.ref_name }}
-          files: TV-Remote.apk
+          name: ${{ inputs.release_tag || github.ref_name }}
+          files: |
+            TV-Remote.apk
+            Hisabati.apk
           body: |
-            ريموت لتلفزيون Android TV / Google TV.
-            حمّل ملف TV-Remote.apk تحت وثبّته على جوالك (اسمح بالتثبيت من مصادر غير معروفة).
-            الجوال والتلفزيون لازم يكونون على نفس الواي فاي.
-      - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+            - **Hisabati.apk** — حساباتي: البيع، الشرا، الكريدي، الزبناء والفورنيسورات، كيدخّل الملاحظات لي كتبتي فClaude.
+            - **TV-Remote.apk** — ريموت لتلفزيون Android TV / Google TV و Samsung (الجوال والتلفزيون على نفس الواي فاي).
+            حمّل الملف وثبّتو على الجوال (اسمح بالتثبيت من مصادر غير معروفة).
+      - name: TV remote unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest

@@ -7,10 +7,13 @@ import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.remote.ledger.Ui.addFull
@@ -101,44 +104,116 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var periodStats: LinearLayout
 
+    /** Google's screen to choose the account and allow Drive access. */
+    private val googleAuth = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        try {
+            val r = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(res.data)
+            onGoogleAuthorized(r.accessToken)
+        } catch (e: ApiException) {
+            showGoogleError(e)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         CloudBackup.onStatusChanged = { refreshCloud() }
+        DriveSync.onSynced = { added ->
+            if (added > 0) Toast.makeText(this, "📥 تزادو $added عملية من Claude", Toast.LENGTH_LONG).show()
+            refresh(); refreshCloud()
+        }
         refresh()
         refreshCloud()
+        DriveSync.requestSync(this, 0)   // fetch new notes from Claude each time the app opens
     }
 
     override fun onPause() {
         super.onPause()
         CloudBackup.onStatusChanged = null
+        DriveSync.onSynced = null
+    }
+
+    private fun signInWithGoogle() {
+        Identity.getAuthorizationClient(this).authorize(GoogleDrive.request(null))
+            .addOnSuccessListener { r ->
+                val pi = r.pendingIntent
+                if (r.hasResolution() && pi != null) {
+                    googleAuth.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+                } else {
+                    onGoogleAuthorized(r.accessToken)
+                }
+            }
+            .addOnFailureListener { showGoogleError(it) }
+    }
+
+    private fun onGoogleAuthorized(token: String?) {
+        if (token == null) {
+            Toast.makeText(this, "ما تعطاتش الصلاحية ديال Drive", Toast.LENGTH_LONG).show(); return
+        }
+        Toast.makeText(this, "كنربط الحساب…", Toast.LENGTH_SHORT).show()
+        DriveSync.signedIn(this, token)
+    }
+
+    private fun showGoogleError(e: Exception) {
+        val code = (e as? ApiException)?.statusCode
+        val msg = when (code) {
+            10 -> "التطبيق مازال ما مسجّلش عند Google (Google Cloud). كمّل الخطوات لي عطاك Claude ومن بعد عاود."
+            12501, 16 -> "تلغى الدخول."
+            7 -> "ما كاينش الأنترنيت."
+            else -> e.message ?: "وقع مشكل"
+        }
+        AlertDialog.Builder(this).setTitle("الدخول بحساب Google").setMessage(msg).setPositiveButton("واخا", null).show()
     }
 
     private fun refreshCloud() {
-        val st = CloudBackup.status(this)
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+        fun time(ms: Long) = if (ms == 0L) "مازال" else
+            java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).format(fmt)
+
         cloudCard.removeAllViews()
-        cloudCard.addView(Ui.text(this, "☁️ الحفظ فـ Google Drive", 16f, bold = true))
-        if (!st.linked) {
+        val g = DriveSync.status(this)
+        if (g.email != null) {
+            cloudCard.addView(Ui.text(this, "👤 حساب Google", 16f, bold = true))
+            cloudCard.addView(Ui.text(this, g.email, 15f, Ui.BLUE, bold = true))
             cloudCard.addView(Ui.text(this,
-                "مازال ما مربوطش. ربطو مرة وحدة وكل عملية غادي تتحفظ بوحدها فـ Drive ديال الجيميل ديالك، " +
-                    "باش إلا ضاع ولا تبدّل التليفون ما تضيع حتى حاجة.", 13f, Ui.DIM))
-            cloudCard.addFull(Ui.button(this, "🔗  ربط مع Google Drive", Ui.GREEN) { askLink() })
+                "كلشي كيتحفظ بوحدو فـ Drive، والعمليات لي كيصيفطهم Claude فالدوسي «${DriveSync.CLAUDE_FOLDER}» كيدخلو بوحدهم.",
+                13f, Ui.DIM))
+            if (g.error != null) cloudCard.addView(Ui.text(this, "⚠️ ${g.error}", 13f, Ui.RED))
+            cloudCard.addView(Ui.text(this, "✅ آخر مزامنة: ${time(g.lastOk)}", 13f, Ui.GREEN))
+            cloudCard.addFull(Ui.row(this).apply {
+                addWeighted(Ui.button(this@MainActivity, "🔄  زامن دابا") {
+                    DriveSync.requestSync(this@MainActivity, 0)
+                    Toast.makeText(this@MainActivity, "كنزامن…", Toast.LENGTH_SHORT).show()
+                }, 0)
+                addWeighted(Ui.button(this@MainActivity, "🚪  خروج", Ui.DIM) {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setMessage("نخرج من ${g.email}؟ العمليات كيبقاو فالتليفون وفـ Drive.")
+                        .setPositiveButton("خروج") { _, _ -> DriveSync.signOut(this@MainActivity); refreshCloud() }
+                        .setNeutralButton("بدّل الحساب") { _, _ -> DriveSync.signOut(this@MainActivity); signInWithGoogle() }
+                        .setNegativeButton("لا", null)
+                        .show()
+                }, 0)
+            })
+            if (g.error?.contains("Google") == true) {
+                cloudCard.addFull(Ui.button(this, "🔑  دخل عاود", Ui.ORANGE) { signInWithGoogle() })
+            }
             return
         }
-        val fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
-        val last = if (st.lastOk == 0L) "مازال" else java.time.Instant.ofEpochMilli(st.lastOk)
-            .atZone(java.time.ZoneId.systemDefault()).format(fmt)
-        cloudCard.addView(Ui.text(this, "الملف: ${st.fileName}", 13f, Ui.DIM))
-        if (st.error != null) {
-            cloudCard.addView(Ui.text(this, "⚠️ آخر حفظ ما دازش: ${st.error}\nتأكد من الأنترنيت ولا عاود الربط.", 13f, Ui.RED))
+
+        cloudCard.addView(Ui.text(this, "👤 حساب Google", 16f, bold = true))
+        cloudCard.addView(Ui.text(this,
+            "دخل بالجيميل ديالك مرة وحدة: كلشي كيتحفظ فـ Drive بوحدو، والعمليات لي كنصيفطهم ليك من Claude كيدخلو للتطبيق بوحدهم.",
+            13f, Ui.DIM))
+        cloudCard.addFull(Ui.button(this, "🔐  دخول بحساب Google", Ui.GREEN) { signInWithGoogle() })
+
+        val st = CloudBackup.status(this)
+        if (st.linked) {
+            cloudCard.addFull(Ui.text(this, "مربوط دابا بالملف: ${st.fileName} • آخر حفظ: ${time(st.lastOk)}", 12f, Ui.DIM), 10)
+            if (st.error != null) cloudCard.addView(Ui.text(this, "⚠️ ${st.error}", 12f, Ui.RED))
         }
-        cloudCard.addView(Ui.text(this, "✅ آخر حفظ: $last", 13f, Ui.GREEN))
-        cloudCard.addFull(Ui.row(this).apply {
-            addWeighted(Ui.button(this@MainActivity, "⬆️  احفظ دابا") {
-                CloudBackup.requestSave(this@MainActivity, 0)
-                Toast.makeText(this@MainActivity, "كنحفظ…", Toast.LENGTH_SHORT).show()
-            }, 0)
-            addWeighted(Ui.button(this@MainActivity, "⚙️  خيارات", Ui.DIM) { cloudOptions() }, 0)
-        })
+        cloudCard.addFull(Ui.text(this, if (st.linked) "⚙️ خيارات الملف" else "ولا: ربط بملف فـ Drive بلا دخول", 13f, Ui.BLUE).apply {
+            setPadding(0, 8, 0, 8)
+            setOnClickListener { if (st.linked) cloudOptions() else askLink() }
+        }, 6)
     }
 
     private fun askLink() {

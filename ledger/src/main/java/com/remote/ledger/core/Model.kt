@@ -60,7 +60,7 @@ data class Entry(
 }
 
 object Money {
-    /** 150050 -> "1 500,50" ; 150000 -> "1 500" */
+    /** 150050 -> "1 500,50" ; 150000 -> "1 500" (wrapped in left-to-right marks) */
     fun format(centimes: Long): String {
         val neg = centimes < 0
         val abs = kotlin.math.abs(centimes)
@@ -68,8 +68,13 @@ object Money {
         val cents = abs % 100
         val grouped = whole.toString().reversed().chunked(3).joinToString(" ").reversed()
         val s = if (cents == 0L) grouped else "$grouped,${cents.toString().padStart(2, '0')}"
-        return if (neg) "-$s" else s
+        // Kept left-to-right as one block, so in Arabic text "8 880" is not shown as "880 8".
+        return "$LTR_START${if (neg) "-$s" else s}$LTR_END"
     }
+
+    /** Unicode "left-to-right isolate" marks around a number inside Arabic text. */
+    const val LTR_START = "\u2066"
+    const val LTR_END = "\u2069"
 
     /** Plain number for export files: 150050 -> "1500.5", 150000 -> "1500". */
     fun plain(centimes: Long): String {

@@ -72,10 +72,11 @@ object CloudBackup {
     /** Saves a few seconds from now; several changes in a row make one upload. */
     fun requestSave(ctx: Context, delaySeconds: Long = 3) {
         val app = ctx.applicationContext
+        if (DriveSync.isSignedIn(app)) return DriveSync.requestSync(app, delaySeconds)
         if (linkedUri(app) == null) return
         synchronized(this) {
             pending?.cancel(false)
-            pending = executor.schedule({ saveNow(app) }, delaySeconds, TimeUnit.SECONDS)
+            pending = executor.schedule(Runnable { saveNow(app) }, delaySeconds, TimeUnit.SECONDS)
         }
     }
 

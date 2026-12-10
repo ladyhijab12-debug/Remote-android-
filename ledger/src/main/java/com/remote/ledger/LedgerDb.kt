@@ -92,7 +92,7 @@ class LedgerDb private constructor(private val appContext: Context) :
     }
 
     /** Adds what is new; entries whose import key is already there are skipped. Returns (added, skipped). */
-    fun import(entries: List<Entry>): Pair<Int, Int> {
+    fun import(entries: List<Entry>, notify: Boolean = true): Pair<Int, Int> {
         val db = writableDatabase
         var added = 0
         db.beginTransaction()
@@ -104,7 +104,7 @@ class LedgerDb private constructor(private val appContext: Context) :
         } finally {
             db.endTransaction()
         }
-        if (added > 0) changed()
+        if (added > 0 && notify) changed()
         return added to entries.size - added
     }
 

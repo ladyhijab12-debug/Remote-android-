@@ -91,7 +91,9 @@ class NoteParserTest {
         assertEquals(150000L, NoteParser.parseAmount("1.500"))
         assertEquals(150L, NoteParser.parseAmount("1,5"))
         assertEquals(null, NoteParser.parseAmount("زوج"))
-        assertEquals("1 500,50", Money.format(150050))
+        assertEquals("\u20661 500,50\u2069", Money.format(150050))
+        assertEquals("\u2066-8 880\u2069", Money.format(-888000))
+        assertEquals(888000L, NoteParser.parseAmount(Money.format(888000))) // a copied amount reads back
         assertEquals("1500.5", Money.plain(150050))
     }
 
@@ -112,7 +114,7 @@ class NoteParserTest {
         assertEquals(400000L, s.weOweSuppliers)
         val st = Ledger.statement(e, "أحمد", Party.CUSTOMER)
         assertEquals(listOf(60000L, 40000L), st.map { it.runningBalance })
-        assertTrue(Ledger.statementText("أحمد", Party.CUSTOMER, st).endsWith("الباقي عليك: 400 درهم"))
+        assertTrue(Ledger.statementText("أحمد", Party.CUSTOMER, st).endsWith("الباقي عليك: \u2066400\u2069 درهم"))
         assertEquals(listOf("النور"), Ledger.balances(e, Party.SUPPLIER).map { it.name })
         assertEquals(today, NoteParser.parse("بيع | أحمد | 100", today).entries.single().date)
     }

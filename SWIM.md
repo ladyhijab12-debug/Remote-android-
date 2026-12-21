@@ -12,7 +12,16 @@
 
 **التليفون:** ثبت `Swim-Phone.apk` عادي (اسمح بمصادر غير معروفة).
 
-**الساعة** (كتحتاج كمبيوتر فيه `adb`، والساعة والكمبيوتر على نفس الواي فاي):
+**الساعة بالتليفون فقط، بلا كمبيوتر** (بتطبيق [Wear Installer 2](https://play.google.com/store/apps/details?id=org.freepoc.wearinstaller2)، [الدليل الأصلي](https://freepoc.org/wear-installer-2-help-page/)):
+1. حط `Swim-Watch.apk` فمجلد Download ديال التليفون. ما تثبتوش فالتليفون.
+2. فالساعة: الإعدادات ← حول الساعة ← معلومات البرنامج ← ورك بزاف على إصدار البرنامج، ومن بعد فخيارات المطور شعل ADB debugging و Wireless debugging.
+3. فـ Wear Installer 2 كتب عنوان IP اللي باين فالساعة وورك Done.
+4. من القائمة اختار Pair with watch ← Enable. فالساعة ورك Pair new device، وكتب فالتليفون الرمز (6 أرقام)، فراغ، والبورت (5 أرقام).
+5. الساعة كتوري بورت جديد حدا IP: كتبو فالشاشة الرئيسية ديال Wear Installer 2.
+6. اختار Custom APK ← `Swim-Watch.apk` ← Install.
+7. طفي Wireless debugging و ADB debugging.
+
+**الساعة بالكمبيوتر** (كيحتاج `adb`، والساعة والكمبيوتر على نفس الواي فاي):
 1. فالساعة: الإعدادات ← حول الساعة ← معلومات البرنامج ← ورك 5 مرات على إصدار البرنامج.
 2. الإعدادات ← خيارات المطور ← شعل ADB debugging و Wireless debugging.
 3. فـ Wireless debugging اختار Pair new device، ومن بعد فالكمبيوتر:

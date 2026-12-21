@@ -44,7 +44,7 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     private fun overview(r: SwimResult) = buildString {
-        append("الوقت ${formatTime(r.durationMs)} · الوتيرة ${formatTime(r.paceMsPer100)}/100م")
+        append("الوقت ${formatTime(r.durationMs)} · الوتيرة ${formatTime(r.paceMsPer100)} لكل 100م")
         if (r.avgHr > 0) append("\nالقلب: متوسط ${r.avgHr} · أقصى ${r.maxHr}")
     }
 

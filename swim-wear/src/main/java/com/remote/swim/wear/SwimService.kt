@@ -38,6 +38,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 /** Owns the running workout: sensors, clock and vibration keep going when the screen is off. */
 class SwimService : Service() {
@@ -45,6 +46,7 @@ class SwimService : Service() {
     private val exercise by lazy { HealthServices.getClient(this).exerciseClient }
     private val store by lazy { Store(this) }
     private var wakeLock: PowerManager.WakeLock? = null
+    private var startRequested = false
     private var exerciseStarted = false
 
     private val callback = object : ExerciseUpdateCallback {
@@ -117,7 +119,7 @@ class SwimService : Service() {
 
     private suspend fun startSensors() {
         try {
-            val capabilities = exercise.getCapabilitiesAsync().await()
+            val capabilities = withTimeout(SENSOR_TIMEOUT_MS) { exercise.getCapabilitiesAsync().await() }
             if (ExerciseType.SWIMMING_POOL !in capabilities.supportedExerciseTypes) {
                 sensors = Sensors.MANUAL
                 return
@@ -136,14 +138,14 @@ class SwimService : Service() {
                 return
             }
             exercise.setUpdateCallback(callback)
-            exercise.startExerciseAsync(
-                ExerciseConfig.builder(ExerciseType.SWIMMING_POOL)
-                    .setDataTypes(types)
-                    .setIsAutoPauseAndResumeEnabled(false)
-                    .setIsGpsEnabled(false)
-                    .setSwimmingPoolLengthMeters(poolLength.toFloat())
-                    .build()
-            ).await()
+            val config = ExerciseConfig.builder(ExerciseType.SWIMMING_POOL)
+                .setDataTypes(types)
+                .setIsAutoPauseAndResumeEnabled(false)
+                .setIsGpsEnabled(false)
+                .setSwimmingPoolLengthMeters(poolLength.toFloat())
+                .build()
+            startRequested = true
+            withTimeout(SENSOR_TIMEOUT_MS) { exercise.startExerciseAsync(config).await() }
             exerciseStarted = true
             sensors = if (DataType.SWIMMING_LAP_COUNT in types) Sensors.AUTO else Sensors.MANUAL
         } catch (e: Exception) {
@@ -152,15 +154,13 @@ class SwimService : Service() {
     }
 
     private suspend fun stopSensors() {
-        try {
-            if (exerciseStarted) {
-                exerciseStarted = false
-                exercise.endExerciseAsync().await()
-            }
-            exercise.clearUpdateCallbackAsync(callback).await()
-        } catch (e: Exception) {
-            Log.w(TAG, "Stopping the exercise failed", e)
-        }
+        if (!startRequested) return
+        exerciseStarted = false
+        // Also after a start that timed out: it may still have reached Health Services.
+        runCatching { withTimeout(SENSOR_TIMEOUT_MS) { exercise.endExerciseAsync().await() } }
+            .onFailure { Log.w(TAG, "Ending the exercise failed", it) }
+        runCatching { withTimeout(SENSOR_TIMEOUT_MS) { exercise.clearUpdateCallbackAsync(callback).await() } }
+            .onFailure { Log.w(TAG, "Removing the callback failed", it) }
     }
 
     private fun sensorsFailed(e: Throwable) {
@@ -212,6 +212,7 @@ class SwimService : Service() {
 
     companion object {
         private const val TAG = "SwimService"
+        private const val SENSOR_TIMEOUT_MS = 10_000L
         private const val CHANNEL = "workout"
 
         /** The running workout, null when there is none. Only touched on the main thread. */

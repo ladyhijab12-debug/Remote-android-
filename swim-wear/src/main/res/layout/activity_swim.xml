@@ -20,6 +20,7 @@
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
+            android:maxWidth="112dp"
             android:textColor="@color/brand"
             android:textSize="14sp" />
 
@@ -30,7 +31,6 @@
             android:fontFeatureSettings="tnum"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textDirection="ltr"
             android:textSize="46sp"
             android:textStyle="bold" />
 

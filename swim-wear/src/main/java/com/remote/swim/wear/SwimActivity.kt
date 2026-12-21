@@ -136,7 +136,7 @@ class SwimActivity : Activity() {
         }
         when (val s = e.step) {
             is Step.Swim -> {
-                val title = if (s.reps > 1 && s.targetLengths > 0) "${s.label} ${s.rep}/${s.reps}" else s.label
+                val title = if (s.reps > 1 && s.targetLengths > 0) "${s.rep}/${s.reps} ${s.label}" else s.label
                 val lengths = if (s.targetLengths > 0) "الطول ${e.lengths} من ${s.targetLengths}" else "${e.lengths} طول"
                 val target = if (s.targetMs > 0) "\nالهدف ${formatTime(s.targetMs)}" else ""
                 show(title, formatTime(e.stepElapsed(now)), lengths + target, totals, source ?: "الزر: وصلت")
@@ -149,13 +149,14 @@ class SwimActivity : Activity() {
                 show("راحة", formatTime(time), next, totals, "الزر: نطلق دابا", rest = true)
             }
         }
-        if (e.isPaused) ui.title.text = "موقوفة، ورك الزر باش تكمل"
+        if (e.isPaused) ui.title.text = "موقوفة"
+        if (e.isPaused) ui.hint.text = "الزر: كمّل"
     }
 
     private fun renderSummary(r: SwimResult) = show(
         "تبارك الله عليك",
         "${r.distance} م",
-        "${formatTime(r.durationMs)} · ${formatTime(r.paceMsPer100)}/100م",
+        "${formatTime(r.durationMs)} · ${formatTime(r.paceMsPer100)} لكل 100م",
         if (r.avgHr > 0) "♥ متوسط ${r.avgHr} · أقصى ${r.maxHr}" else "",
         if (r.distance > 0) "النتيجة غادية للتليفون" else "ما تحسب حتى طول، ما تسجل والو",
     )

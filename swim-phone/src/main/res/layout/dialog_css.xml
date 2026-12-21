@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layoutDirection="rtl"
+    android:orientation="vertical"
+    android:padding="20dp">
+    <TextView style="@style/Dim" android:text="عوم 400م بأقصى جهد ثابت، رتاح 10 دقايق، ومن بعد 200م بأقصى جهد. كتب الأوقات بحال 6:40" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp" >
+        <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:layout_weight="1" android:hint="وقت 400م">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/t400" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp" >
+        <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:layout_weight="1" android:hint="وقت 200م">
+            <com.google.android.material.textfield.TextInputEditText android:id="@+id/t200" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+</LinearLayout>

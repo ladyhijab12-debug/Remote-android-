@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">السباحة ديالي</string>
+
+    <color name="brand">#FF22B8CF</color>
+    <color name="brand_dark">#FF0B7285</color>
+    <color name="rest">#FFFFC078</color>
+    <color name="surface">#FF1F2A30</color>
+    <color name="text">#FFFFFFFF</color>
+    <color name="text_dim">#FFA9B7BE</color>
+    <color name="danger">#FFE5484D</color>
+
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>swim_watch</item>
+    </string-array>
+
+    <style name="Theme.Swim" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+
+    <!-- Water must not swipe the workout away. -->
+    <style name="Theme.Swim.Workout">
+        <item name="android:windowSwipeToDismiss">false</item>
+    </style>
+
+    <style name="WatchButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_button</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+</resources>

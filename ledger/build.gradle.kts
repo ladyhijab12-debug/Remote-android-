@@ -11,28 +11,15 @@ android {
         applicationId = "com.remote.ledger"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
-    // One fixed key, so each new APK installs over the previous one (data kept) and so the
-    // Google sign-in (OAuth client registered with this key's SHA-1) keeps working.
-    signingConfigs {
-        create("hisabati") {
-            storeFile = file("hisabati.keystore")
-            storePassword = "hisabati"
-            keyAlias = "hisabati"
-            keyPassword = "hisabati"
-        }
-    }
-
+    // No signing key here, and never commit one: this repository is public.
+    // CI builds an unsigned release APK; it is signed afterwards with the owner's private key.
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("hisabati")
-        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("hisabati")
         }
     }
 

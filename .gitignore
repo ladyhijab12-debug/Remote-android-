@@ -7,3 +7,8 @@ build/
 /captures
 .externalNativeBuild
 .cxx
+
+# Signing keys never go in the repository
+*.keystore
+*.jks
+*.p12

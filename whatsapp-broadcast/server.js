@@ -10,6 +10,7 @@ const multer = require('multer');
 const QRCode = require('qrcode');
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const { parseContacts } = require('./contacts');
+const { localOnly } = require('./guard');
 
 const PORT = Number(process.env.PORT) || 3000;
 const MIN_DELAY = Number(process.env.MIN_DELAY_SEC) || 8;   // أقل مدة بين ميساج وميساج (ثواني)
@@ -99,6 +100,8 @@ async function runJob(contacts, caption, imagePath) {
 
 // ---------- الويب ----------
 const app = express();
+app.disable('x-powered-by');
+app.use(localOnly(PORT)); // خاص يكون قبل كلشي
 const upload = multer({
   dest: UPLOAD_DIR,
   limits: { fileSize: 16 * 1024 * 1024 },

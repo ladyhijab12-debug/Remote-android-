@@ -5,9 +5,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import com.remote.swim.core.Programs
 import com.remote.swim.core.RepResult
 import com.remote.swim.core.SwimPlan
@@ -30,10 +33,10 @@ import java.io.File
 class PhoneScreensTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
-    private fun saveResult() {
+    private fun saveResult(weeksAgo: Int = 0, reps: Int = 4) {
         val result = SwimResult(
-            System.currentTimeMillis() - 3600_000, "2. تحمل", 25, 1_500_000, 128, 151,
-            List(4) { RepResult("حرة ثابتة", 100, 4, 118_000L + it * 1000, 40, 115_000) },
+            System.currentTimeMillis() - weeksAgo * 7 * 24 * 3600_000L, "2. تحمل", 25, 1_500_000, 128, 151,
+            List(reps) { RepResult("حرة ثابتة", 100, 4, 118_000L + it * 1000, 40, 115_000) },
         )
         val dir = File(app.filesDir, "sessions").apply { mkdirs() }
         File(dir, "${result.id}.json").writeText(result.toJson().toString())
@@ -42,14 +45,27 @@ class PhoneScreensTest {
     @Test fun mainScreen() {
         saveResult()
         Store(app).plan = SwimPlan.DEFAULT.copy(cssSec = 105)
+        Store(app).weekGoal = 3000
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertEquals(3, a.findViewById<ViewGroup>(R.id.workouts).childCount)
         assertEquals("400 م", a.findViewById<TextView>(R.id.weekDistance).text.toString())
+        assertTrue(a.findViewById<TextView>(R.id.weekDetail).text.contains("2600"))
         a.shoot("phone-main")
+        a.findViewById<View>(R.id.openWater).performClick()
+        assertEquals(Programs.OPEN_WATER, Store(app).plan.workouts)
         a.findViewById<View>(R.id.advanced).performClick()
         assertEquals(Programs.ADVANCED, Store(app).plan.workouts)
         a.findViewById<View>(R.id.pool50).performClick()
         assertEquals(50, Store(app).plan.pool)
+    }
+
+    @Test fun screenStaysOnOnlyWhenWanted() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        fun on() = a.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        assertTrue(on())
+        a.findViewById<View>(R.id.screenOn).performClick()
+        assertFalse(on())
+        assertFalse(Store(app).keepScreenOn)
     }
 
     @Test fun editAndSave() {
@@ -77,13 +93,37 @@ class PhoneScreensTest {
 
     @Test fun history() {
         saveResult()
+        listOf(1 to 21, 2 to 16, 4 to 30, 5 to 12, 7 to 9).forEach { (weeks, reps) -> saveResult(weeks, reps) }
+        Store(app).weekGoal = 2000
         val a = Robolectric.buildActivity(HistoryActivity::class.java).setup().get()
         val list = a.findViewById<ViewGroup>(R.id.list)
-        assertEquals(1, list.childCount)
+        assertEquals(6, list.childCount)
+        assertTrue(a.findViewById<TextView>(R.id.records).text.startsWith("100 م: 1:58"))
         a.shoot("phone-history")
         list.getChildAt(0).performClick()
         shadowOf(Looper.getMainLooper()).idle()
-        assertNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val chooser = shadowOf(a).nextStartedActivity
+        val sent = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertTrue(sent.getStringExtra(Intent.EXTRA_TEXT)!!.contains("400 م"))
+    }
+
+    @Test fun emptyHistoryShowsNoChart() {
+        val a = Robolectric.buildActivity(HistoryActivity::class.java).setup().get()
+        assertEquals(View.GONE, a.findViewById<View>(R.id.charts).visibility)
+    }
+
+    @Test fun chartShowsTheTappedWeek() {
+        saveResult(weeksAgo = 7)
+        val a = Robolectric.buildActivity(HistoryActivity::class.java).setup().get()
+        a.shoot("phone-history-one")
+        val chart = a.findViewById<WeekChartView>(R.id.weeks)
+        assertEquals(7, chart.selected)
+        chart.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, chart.width - 5f, 50f, 0))
+        assertEquals("the oldest week is on the right", 0, chart.selected)
+        a.shoot("phone-history-tapped")
     }
 
     private fun Activity.shoot(name: String) {

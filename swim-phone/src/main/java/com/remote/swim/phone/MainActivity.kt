@@ -3,6 +3,7 @@ package com.remote.swim.phone
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
+import android.view.View
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -13,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.remote.swim.core.MAX_POOL
 import com.remote.swim.core.MIN_POOL
 import com.remote.swim.core.Programs
+import com.remote.swim.core.Stats
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.Sync
 import com.remote.swim.core.Workout
@@ -35,6 +37,9 @@ class MainActivity : AppCompatActivity() {
             R.id.beginner to Programs.BEGINNER,
             R.id.intermediate to Programs.INTERMEDIATE,
             R.id.advanced to Programs.ADVANCED,
+            R.id.halfHour to Programs.HALF_HOUR,
+            R.id.speed to Programs.SPEED,
+            R.id.openWater to Programs.OPEN_WATER,
         )
     }
 
@@ -46,18 +51,25 @@ class MainActivity : AppCompatActivity() {
 
         ui.send.setOnClickListener { send() }
         ui.history.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
+        ui.goalEdit.setOnClickListener { askGoal() }
+        ui.screenOn.isChecked = store.keepScreenOn
+        ui.screenOn.setOnCheckedChangeListener { _, on ->
+            store.keepScreenOn = on
+            applyScreenOn(store)
+        }
         ui.cssEdit.setOnClickListener { askCss() }
         ui.addWorkout.setOnClickListener { edit(-1) }
         ui.pool25.setOnClickListener { update { it.copy(pool = 25) } }
         ui.pool50.setOnClickListener { update { it.copy(pool = 50) } }
         ui.poolOther.setOnClickListener { askPool() }
         levels.forEach { (id, workouts) ->
-            findViewById<android.view.View>(id).setOnClickListener { chooseLevel(workouts) }
+            findViewById<View>(id).setOnClickListener { chooseLevel(workouts) }
         }
     }
 
     override fun onResume() {
         super.onResume()
+        applyScreenOn(store)
         render()
         Wearable.getDataClient(this).addListener(dataListener)
         store.fetchResults { renderWeek() }
@@ -101,6 +113,23 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun askGoal() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            if (store.weekGoal > 0) setText(store.weekGoal.toString())
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("شحال من متر بغيتي فالأسبوع؟")
+            .setMessage("خليها خاوية إلا ما بغيتيش هدف")
+            .setView(input)
+            .setPositiveButton("سجّل") { _, _ ->
+                store.weekGoal = (input.text.toString().toIntOrNull() ?: 0).coerceIn(0, MAX_WEEK_GOAL)
+                renderWeek()
+            }
+            .setNegativeButton("لا", null)
+            .show()
+    }
+
     private fun askCss() {
         val dialog = DialogCssBinding.inflate(layoutInflater)
         MaterialAlertDialogBuilder(this)
@@ -138,7 +167,7 @@ class MainActivity : AppCompatActivity() {
         val plan = store.plan
         ui.poolGroup.check(when (plan.pool) { 25 -> R.id.pool25; 50 -> R.id.pool50; else -> R.id.poolOther })
         ui.poolOther.text = if (plan.pool == 25 || plan.pool == 50) "آخر" else "${plan.pool} م"
-        ui.levelGroup.clearChecked()
+        ui.levelGroup.clearCheck()
         levels.entries.firstOrNull { it.value == plan.workouts }?.let { ui.levelGroup.check(it.key) }
         ui.css.text =
             if (plan.cssSec > 0) "${formatTime(plan.cssSec * 1000L)} لكل 100م. الساعة كتوريك الوقت المستهدف."
@@ -159,14 +188,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderWeek() {
-        val since = System.currentTimeMillis() - 7 * 24 * 3600_000L
-        val week = store.results().filter { it.startedAt >= since }
-        ui.weekDistance.text = "${week.sumOf { it.distance }} م"
-        ui.weekDetail.text = "آخر 7 أيام · عدد الحصص: ${week.size} · ورك باش تشوف النتائج"
+        val done = Stats.weeks(store.results(), System.currentTimeMillis(), 1).single()
+        val goal = store.weekGoal
+        ui.weekDistance.text = "$done م"
+        ui.weekDetail.text = when {
+            goal == 0 -> "هاد الأسبوع · ورك باش تشوف النتائج"
+            done >= goal -> "وصلتي لهدف الأسبوع ($goal م). تبارك الله"
+            else -> "باقي ${goal - done} م لهدف الأسبوع ($goal م)"
+        }
+        ui.weekProgress.visibility = if (goal > 0) View.VISIBLE else View.GONE
+        ui.weekProgress.max = goal.coerceAtLeast(1)
+        ui.weekProgress.progress = done.coerceAtMost(goal)
+        ui.goalEdit.text = if (goal > 0) "بدل هدف الأسبوع" else "حدد هدف الأسبوع"
     }
 
     private fun edit(index: Int) =
         startActivity(Intent(this, EditActivity::class.java).putExtra(EditActivity.EXTRA_INDEX, index))
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private companion object {
+        const val MAX_WEEK_GOAL = 100_000
+    }
 }

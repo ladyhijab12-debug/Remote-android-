@@ -1,7 +1,15 @@
 package com.remote.swim.core
 
 /** What the swimmer should feel on the wrist. */
-enum class Cue { SWIM, REST, GET_READY, FINISHED }
+enum class Cue {
+    SWIM, REST, GET_READY, FINISHED,
+
+    /** Another 100 m of a free swim. */
+    MARK,
+
+    /** The time goal of a free swim is reached. */
+    GOAL,
+}
 
 sealed interface Step {
     /** [targetLengths] is 0 for a free swim, which never ends by itself. */
@@ -29,12 +37,13 @@ class SwimEngine(
     cssSec: Int,
     private val startedAtWallClock: Long,
     startMs: Long,
+    countdownMs: Long = 0,
 ) {
     private class Record(val step: Step.Swim, val startMs: Long, val lengths: Int, val timeMs: Long, var strokes: Int)
 
     private val steps = mutableListOf<Step>()
     private val records = mutableListOf<Record>()
-    private val cues = mutableListOf<Cue>(Cue.SWIM)
+    private val cues = mutableListOf<Cue>()
     private var index = 0
     private var stepStart = startMs
     private var sessionStart = startMs
@@ -45,6 +54,11 @@ class SwimEngine(
     private var hrSum = 0L
     private var hrCount = 0
     private var hrMax = 0
+    private var lastLengthAt = 0L
+    private var goalReached = false
+
+    /** When the sensor, not the button, ended the last repetition. */
+    private var sensorEndedAt: Long? = null
 
     /** Faster than 0.4 s per metre is beyond the world record: such a length belongs to the previous step. */
     private val minLengthMs = pool * 400L
@@ -55,6 +69,7 @@ class SwimEngine(
         private set
 
     init {
+        if (countdownMs > 0) steps += Step.Rest(countdownMs) else cues += Cue.SWIM
         if (workout.isFree) {
             steps += Step.Swim(workout.name, 1, 1, 0, 0)
         } else {
@@ -73,6 +88,21 @@ class SwimEngine(
 
     val step: Step get() = steps[index]
     val nextSwim: Step.Swim? get() = steps.drop(index + 1).firstOrNull { it is Step.Swim } as Step.Swim?
+    val isCountdown: Boolean get() = index == 0 && step is Step.Rest
+
+    val goalMs: Long get() = workout.goalSec * 1000L
+
+    /** The repetition swum last, for the rest screen. */
+    val lastRep: RepResult? get() = records.lastOrNull { it.lengths > 0 }?.toResult()
+
+    /** How late (positive) or early the last counted length was against the target pace; null without a target. */
+    val behindTargetMs: Long?
+        get() {
+            val s = step as? Step.Swim ?: return null
+            if (s.targetMs <= 0 || s.targetLengths <= 0 || lengths == 0 || lastLengthAt <= stepStart) return null
+            return lastLengthAt - stepStart - s.targetMs * lengths / s.targetLengths
+        }
+
     val isPaused: Boolean get() = pausedAt != null
     val isFinished: Boolean get() = endedAt != null
     val canUndo: Boolean get() = !isFinished && step is Step.Rest && records.isNotEmpty()
@@ -90,6 +120,10 @@ class SwimEngine(
     /** Moves out of a rest whose time is over. Call it a few times per second. */
     fun tick(now: Long) {
         if (isPaused || isFinished) return
+        if (workout.goalSec > 0 && !goalReached && !isCountdown && now - sessionStart >= workout.goalSec * 1000L) {
+            goalReached = true
+            cues += Cue.GOAL
+        }
         val rest = step as? Step.Rest ?: return
         if (rest.durationMs == 0L) return
         val left = rest.durationMs - (now - stepStart)
@@ -101,16 +135,22 @@ class SwimEngine(
         }
     }
 
-    /** The sensor counted [count] lengths, the last of them ending at [atMs]. */
-    fun onLengths(count: Int, atMs: Long) {
+    /** The sensor counted [count] lengths, the last of them ending at [atMs] and reported at [now]. */
+    fun onLengths(count: Int, atMs: Long, now: Long = atMs) {
         if (isFinished || inPause(atMs)) return
         tick(atMs)
         repeat(count) {
             val swim = step as? Step.Swim ?: return
             if (isFinished) return
             if (lengths == 0 && atMs - stepStart < minLengthMs) return
+            val before = distance
             lengths++
-            if (swim.targetLengths > 0 && lengths >= swim.targetLengths) complete(swim, lengths, atMs)
+            lastLengthAt = atMs
+            if (workout.isFree && distance / MARK_EVERY > before / MARK_EVERY) cues += Cue.MARK
+            if (swim.targetLengths > 0 && lengths >= swim.targetLengths) {
+                complete(swim, lengths, atMs)
+                sensorEndedAt = now
+            }
         }
     }
 
@@ -128,10 +168,18 @@ class SwimEngine(
         hrMax = maxOf(hrMax, bpm)
     }
 
-    /** The button: "I arrived" while swimming, "I go now" while resting. */
+    /**
+     * The button: "I arrived" while swimming, "I go now" while resting.
+     *
+     * Two presses mean something else than what the step says and are dropped: "I arrived" just after
+     * the sensor noticed the same wall, and "I go now" just after the rest ended by itself.
+     */
     fun press(now: Long) {
         if (isPaused || isFinished) return
         tick(now)
+        val ended = sensorEndedAt
+        if (step is Step.Rest && ended != null && now - ended < SAME_WALL_MS) return
+        if (step is Step.Swim && index > 0 && lengths == 0 && now - stepStart < JUST_LEFT_MS) return
         when (val s = step) {
             is Step.Swim -> {
                 if (workout.isFree) {
@@ -153,6 +201,8 @@ class SwimEngine(
         stepStart = r.startMs
         lengths = maxOf(0, r.lengths - 1)
         strokes = r.strokes
+        lastLengthAt = stepStart
+        sensorEndedAt = null
     }
 
     fun pause(now: Long) {
@@ -162,6 +212,7 @@ class SwimEngine(
     fun resume(now: Long) {
         val from = pausedAt ?: return
         stepStart += now - from
+        lastLengthAt += now - from
         sessionStart += now - from
         pausedAt = null
     }
@@ -181,10 +232,11 @@ class SwimEngine(
         durationMs = totalElapsed(now),
         avgHr = if (hrCount > 0) (hrSum / hrCount).toInt() else 0,
         maxHr = hrMax,
-        reps = records.filter { it.lengths > 0 }.map {
-            RepResult(it.step.label, it.lengths * pool, it.lengths, it.timeMs, it.strokes, it.step.targetMs)
-        },
+        reps = records.filter { it.lengths > 0 }.map { it.toResult() },
     )
+
+    private fun Record.toResult() =
+        RepResult(step.label, lengths * pool, lengths, timeMs, strokes, step.targetMs)
 
     private fun clock(now: Long) = endedAt ?: pausedAt ?: now
     private fun inPause(atMs: Long) = pausedAt?.let { atMs >= it } ?: false
@@ -196,11 +248,14 @@ class SwimEngine(
     }
 
     private fun enter(i: Int, atMs: Long) {
+        // The countdown is not part of the session.
+        if (isCountdown) sessionStart = atMs
         index = i
         stepStart = atMs
         lengths = 0
         strokes = 0
         readyCueGiven = false
+        sensorEndedAt = null
         cues += if (step is Step.Swim) Cue.SWIM else Cue.REST
     }
 
@@ -208,5 +263,11 @@ class SwimEngine(
         endedAt = atMs
         pausedAt = null
         cues += Cue.FINISHED
+    }
+
+    private companion object {
+        const val MARK_EVERY = 100
+        const val SAME_WALL_MS = 3000L
+        const val JUST_LEFT_MS = 3000L
     }
 }

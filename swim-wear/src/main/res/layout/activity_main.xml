@@ -31,6 +31,8 @@
 
         <TextView android:id="@+id/pool" style="@style/WatchButton" />
 
+        <TextView android:id="@+id/lock" style="@style/WatchButton" />
+
         <TextView
             android:id="@+id/status"
             android:layout_width="match_parent"

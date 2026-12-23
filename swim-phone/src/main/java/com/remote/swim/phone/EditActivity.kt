@@ -25,6 +25,7 @@ class EditActivity : AppCompatActivity() {
         ui = ActivityEditBinding.inflate(layoutInflater)
         setContentView(ui.root)
         store = Store(this)
+        applyScreenOn(store)
 
         val workout = savedInstanceState?.getString(STATE)
             ?.let { Workout.fromJson(org.json.JSONObject(it)) }

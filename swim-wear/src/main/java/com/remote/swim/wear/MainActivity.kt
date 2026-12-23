@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup.MarginLayoutParams
 import android.widget.LinearLayout
+import android.view.WindowManager
 import android.widget.TextView
 import com.remote.swim.core.Workout
 import com.remote.swim.wear.databinding.ActivityMainBinding
@@ -17,6 +18,8 @@ import com.remote.swim.wear.databinding.ActivityMainBinding
 class MainActivity : Activity() {
     private lateinit var ui: ActivityMainBinding
     private lateinit var store: Store
+
+    private val screenMayRest = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,7 +33,16 @@ class MainActivity : Activity() {
             store.plan = plan.copy(pool = if (plan.pool == 25) 50 else 25)
             render()
         }
+        ui.lock.setOnClickListener {
+            store.swimLock = !store.swimLock
+            render()
+        }
         askPermissions()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        render()
     }
 
     override fun onResume() {
@@ -42,15 +54,31 @@ class MainActivity : Activity() {
         render()
         store.fetchPlan { if (!isDestroyed) render() }
         ui.scroll.requestFocus()
+        // Long enough to choose a workout with wet hands, short enough for the battery.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        ui.root.postDelayed(screenMayRest, SwimActivity.IDLE_SCREEN_MS)
+    }
+
+    override fun onPause() {
+        ui.root.removeCallbacks(screenMayRest)
+        screenMayRest.run()
+        super.onPause()
     }
 
     private fun render() {
         val plan = store.plan
         ui.workouts.removeAllViews()
         plan.workouts.forEachIndexed { i, w -> addButton("${w.name}\n${w.totalDistance(plan.pool)} م", i) }
+        addButton(Workout.HALF_HOUR.name, SwimActivity.HALF_HOUR)
         addButton(Workout.FREE.name, SwimActivity.FREE)
         ui.pool.text = "المسبح: ${plan.pool} م"
-        ui.status.text = if (store.hasPhonePlan) "البرنامج جا من التليفون" else "البرنامج الأصلي"
+        ui.lock.text = if (store.swimLock) "قفل السباحة: شاعل" else "قفل السباحة: طافي"
+        ui.status.text = when {
+            // Without the workout notification the watch may still go back to the watch face.
+            missingPermissions().isNotEmpty() -> "وافق على الأذونات كاملين من الإعدادات، باش الشاشة تبقى والأطوال يتحسبو"
+            store.hasPhonePlan -> "البرنامج جا من التليفون"
+            else -> "البرنامج الأصلي"
+        }
     }
 
     private fun addButton(label: String, index: Int) {
@@ -64,10 +92,14 @@ class MainActivity : Activity() {
         ui.workouts.addView(button, params)
     }
 
-    private fun askPermissions() {
+    private fun missingPermissions(): List<String> {
         val wanted = mutableListOf(Manifest.permission.BODY_SENSORS, Manifest.permission.ACTIVITY_RECOGNITION)
         if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
-        val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        return wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    }
+
+    private fun askPermissions() {
+        val missing = missingPermissions()
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
     }
 }

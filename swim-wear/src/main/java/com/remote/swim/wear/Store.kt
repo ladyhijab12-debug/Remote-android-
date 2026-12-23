@@ -19,6 +19,11 @@ class Store(context: Context) {
         get() = prefs.getString(PLAN, null)?.let { parsePlan(it) } ?: SwimPlan.DEFAULT
         set(value) = prefs.edit().putString(PLAN, value.toJson().toString()).apply()
 
+    /** Ignores touches during a workout and does not let the watch leave its screen. */
+    var swimLock: Boolean
+        get() = prefs.getBoolean(LOCK, true)
+        set(value) = prefs.edit().putBoolean(LOCK, value).apply()
+
     val hasPhonePlan: Boolean get() = prefs.getBoolean(FROM_PHONE, false)
 
     fun savePhonePlan(json: String) {
@@ -65,6 +70,7 @@ class Store(context: Context) {
         const val PLAN = "plan"
         const val FROM_PHONE = "fromPhone"
         const val LAST_PHONE_JSON = "lastPhoneJson"
+        const val LOCK = "lock"
         const val CHECKPOINT = "checkpoint"
     }
 }

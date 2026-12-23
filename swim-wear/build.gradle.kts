@@ -12,9 +12,10 @@ android {
         // the same application id and the same signature.
         applicationId = "com.remote.swim"
         minSdk = 30
-        targetSdk = 34
-        versionCode = 1001
-        versionName = "1.0"
+        // From 34 on, waking the screen needs a permission that only adb can grant.
+        targetSdk = 33
+        versionCode = 1002
+        versionName = "2.0"
     }
 
     signingConfigs {
@@ -29,6 +30,11 @@ android {
 
     buildFeatures {
         viewBinding = true
+    }
+
+    lint {
+        // Installed by hand, not from the Play Store.
+        disable += "ExpiredTargetSdkVersion"
     }
 
     testOptions {
@@ -48,6 +54,9 @@ dependencies {
     implementation(project(":swim-core"))
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity:1.8.0")
+    implementation("androidx.wear:wear:1.3.0")
+    implementation("androidx.wear:wear-ongoing:1.0.0")
     implementation("androidx.health:health-services-client:1.0.0")
     implementation("com.google.guava:guava:32.0.1-android")
     implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")

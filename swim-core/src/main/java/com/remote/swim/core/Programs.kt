@@ -80,4 +80,71 @@ object Programs {
             SwimSet("تهدئة", 1, 400, 0),
         )),
     )
+
+    /** About half an hour each, rests included. */
+    val HALF_HOUR = listOf(
+        Workout("1. تقنية 30 د", "مد اليد للقدام قبل ما تسحب", listOf(
+            SwimSet("إحماء ساهل", 1, 200, 30),
+            SwimSet("Catch-up: يد تلمس يد", 4, 50, 20),
+            SwimSet("حرة هادية", 8, 50, 20, ENDURANCE),
+            SwimSet("تهدئة", 1, 100, 0),
+        )),
+        Workout("2. تحمل 30 د", "نفس مرتاح ووقت ثابت", listOf(
+            SwimSet("إحماء ساهل", 1, 200, 30),
+            SwimSet("6 ركلات وبدّل الجنب", 2, 50, 20),
+            SwimSet("حرة ثابتة", 5, 100, 20, ENDURANCE),
+            SwimSet("تهدئة", 1, 100, 0),
+        )),
+        Workout("3. وتيرة 30 د", "التكرار الأخير بوقت الأول", listOf(
+            SwimSet("إحماء ساهل", 1, 200, 30),
+            SwimSet("تصاعدي", 4, 50, 20),
+            SwimSet("حرة بوتيرة CSS", 8, 50, 20, THRESHOLD),
+            SwimSet("تهدئة", 1, 100, 0),
+        )),
+    )
+
+    val SPEED = listOf(
+        Workout("1. سرعة قصيرة", "ضربات طويلة حتى فالسرعة", listOf(
+            SwimSet("إحماء تصاعدي", 1, 400, 30),
+            SwimSet("Fist: سباحة بالقبضة", 4, 50, 15),
+            SwimSet("سرعة قصوى", 8, 50, 45, SPRINT),
+            SwimSet("ساهل", 1, 200, 30),
+            SwimSet("رجلين", 4, 50, 20),
+            SwimSet("تهدئة", 1, 200, 0),
+        )),
+        Workout("2. حرة قوية", "حافظ على الوقت فالثمنية كاملين", listOf(
+            SwimSet("إحماء تصاعدي", 1, 400, 30),
+            SwimSet("تصاعدي", 6, 50, 20),
+            SwimSet("حرة قوية", 8, 100, 40, HARD),
+            SwimSet("تهدئة", 1, 200, 0),
+        )),
+        Workout("3. عتبة وسرعة", "سرّع بلا ما تقصر الضربة", listOf(
+            SwimSet("إحماء تصاعدي", 1, 400, 30),
+            SwimSet("Catch-up: يد تلمس يد", 4, 50, 15),
+            SwimSet("حرة بوتيرة CSS", 4, 200, 20, THRESHOLD),
+            SwimSet("سرعة قصوى", 4, 50, 45, SPRINT),
+            SwimSet("تهدئة", 1, 200, 0),
+        )),
+    )
+
+    val OPEN_WATER = listOf(
+        Workout("1. مسافة متواصلة", "وتيرة وحدة من الأول للآخر", listOf(
+            SwimSet("إحماء ساهل", 1, 300, 30),
+            SwimSet("Sighting: هز عينيك كل 6 ضربات", 4, 50, 20),
+            SwimSet("حرة متواصلة", 1, 1000, 60, ENDURANCE),
+            SwimSet("تهدئة", 1, 200, 0),
+        )),
+        Workout("2. انطلاقات", "بداية سريعة ومن بعد رجع للوتيرة", listOf(
+            SwimSet("إحماء ساهل", 1, 300, 30),
+            SwimSet("بداية السباق", 4, 100, 30, HARD),
+            SwimSet("حرة ثابتة", 3, 400, 30, ENDURANCE),
+            SwimSet("تهدئة", 1, 200, 0),
+        )),
+        Workout("3. عتبة طويلة", "تنفس من الجهتين", listOf(
+            SwimSet("إحماء ساهل", 1, 300, 30),
+            SwimSet("نفس كل 3 ضربات", 6, 50, 20),
+            SwimSet("حرة بوتيرة CSS", 3, 500, 30, THRESHOLD),
+            SwimSet("تهدئة", 1, 200, 0),
+        )),
+    )
 }

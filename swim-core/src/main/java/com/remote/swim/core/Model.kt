@@ -35,22 +35,27 @@ data class SwimSet(
     }
 }
 
-/** A workout without sets is a free swim: it runs until the swimmer ends it. */
-data class Workout(val name: String, val focus: String, val sets: List<SwimSet>) {
+/**
+ * A workout without sets is a free swim: it runs until the swimmer ends it.
+ * [goalSec] only announces the moment, the swim goes on.
+ */
+data class Workout(val name: String, val focus: String, val sets: List<SwimSet>, val goalSec: Int = 0) {
     val isFree: Boolean get() = sets.isEmpty()
 
     /** Distance really swum: every repetition is a whole number of pool lengths. */
     fun totalDistance(pool: Int): Int = sets.sumOf { it.reps * lengthsFor(it.distance, pool) * pool }
 
-    fun toJson(): JSONObject = JSONObject().put("name", name).put("focus", focus)
+    fun toJson(): JSONObject = JSONObject().put("name", name).put("focus", focus).put("goal", goalSec)
         .put("sets", JSONArray().also { a -> sets.forEach { a.put(it.toJson()) } })
 
     companion object {
-        val FREE = Workout("سباحة حرة", "عوم على راحتك، والساعة كتحسب", emptyList())
+        val FREE = Workout("سباحة حرة", "عوم على راحتك، اهتزاز فكل 100 م", emptyList())
+        val HALF_HOUR = Workout("30 دقيقة حرة", "وتيرة هادية وثابتة حتى تهز الساعة", emptyList(), 30 * 60)
 
         fun fromJson(o: JSONObject) = Workout(
             o.getString("name"), o.optString("focus"),
             o.getJSONArray("sets").objects().map(SwimSet::fromJson),
+            o.optInt("goal").coerceIn(0, 6 * 3600),
         )
     }
 }

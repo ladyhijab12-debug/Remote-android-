@@ -1,7 +1,6 @@
 package com.remote.swim.wear
 
 import android.Manifest
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,6 +16,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.concurrent.futures.await
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
@@ -26,6 +26,8 @@ import androidx.health.services.client.data.ExerciseConfig
 import androidx.health.services.client.data.ExerciseLapSummary
 import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
+import androidx.wear.ongoing.OngoingActivity
+import androidx.wear.ongoing.Status
 import com.remote.swim.core.Cue
 import com.remote.swim.core.SwimEngine
 import com.remote.swim.core.SwimResult
@@ -40,11 +42,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
-/** Owns the running workout: sensors, clock and vibration keep going when the screen is off. */
+/** Owns the running workout: sensors, clock, vibration and the guard that keeps it on the screen. */
 class SwimService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val exercise by lazy { HealthServices.getClient(this).exerciseClient }
     private val store by lazy { Store(this) }
+    private val guard by lazy { ScreenGuard(this) }
     private var wakeLock: PowerManager.WakeLock? = null
     private var startRequested = false
     private var exerciseStarted = false
@@ -63,7 +66,7 @@ class SwimService : Service() {
                 e.onStrokes(it.value.toInt(), it.endDurationFromBoot.toMillis())
             }
             metrics.getData(DataType.SWIMMING_LAP_COUNT).forEach {
-                e.onLengths(it.value.toInt(), it.endDurationFromBoot.toMillis())
+                e.onLengths(it.value.toInt(), it.endDurationFromBoot.toMillis(), SystemClock.elapsedRealtime())
             }
             metrics.getData(DataType.HEART_RATE_BPM).lastOrNull()?.let { e.onHeartRate(it.value.toInt()) }
             // Another app may have taken over the sensors; the button still works.
@@ -85,7 +88,7 @@ class SwimService : Service() {
         if (wakeLock != null) return START_NOT_STICKY
         goForeground()
         wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "swim:workout").apply { acquire(4 * 3600_000L) }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "swim:workout").apply { acquire(ScreenGuard.MAX_WORKOUT_MS) }
         scope.launch { startSensors() }
         scope.launch { run() }
         return START_NOT_STICKY
@@ -93,6 +96,8 @@ class SwimService : Service() {
 
     private suspend fun run() {
         var saved = 0
+        var progress: Any? = null
+        var progressAt = SystemClock.elapsedRealtime()
         while (true) {
             val e = engine ?: break
             val now = SystemClock.elapsedRealtime()
@@ -111,8 +116,16 @@ class SwimService : Service() {
                 engine = null
                 break
             }
+            // A forgotten workout must not burn the battery all day.
+            val state = Triple(e.step, e.distance, e.isPaused)
+            if (state != progress) {
+                progress = state
+                progressAt = now
+            }
+            guard.check(now, screenVisible, wanted = store.swimLock && now - progressAt < FORGOTTEN_MS)
             delay(200)
         }
+        guard.release()
         withContext(NonCancellable) { stopSensors() }
         stopSelf()
     }
@@ -176,6 +189,8 @@ class SwimService : Service() {
             Cue.REST -> longArrayOf(0, 250, 150, 250)
             Cue.GET_READY -> longArrayOf(0, 120)
             Cue.FINISHED -> longArrayOf(0, 400, 200, 400, 200, 800)
+            Cue.MARK -> longArrayOf(0, 200, 120, 200)
+            Cue.GOAL -> longArrayOf(0, 800, 200, 800)
         }
         getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(pattern, -1))
     }
@@ -185,24 +200,36 @@ class SwimService : Service() {
             NotificationChannel(CHANNEL, "حصة السباحة", NotificationManager.IMPORTANCE_LOW)
         )
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, SwimActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            this, 0, ScreenGuard.workoutIntent(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notification = Notification.Builder(this, CHANNEL)
+        val builder = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("الحصة خدامة")
             .setContentIntent(open)
             .setOngoing(true)
-            .setCategory(Notification.CATEGORY_WORKOUT)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+        // Without this the watch returns to the watch face after a while, even during a workout.
+        OngoingActivity.Builder(applicationContext, NOTIFICATION, builder)
+            .setStaticIcon(R.drawable.ic_launcher_foreground)
+            .setTouchIntent(open)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .setStatus(
+                Status.Builder().addTemplate("السباحة #time#")
+                    .addPart("time", Status.StopwatchPart(SystemClock.elapsedRealtime())).build()
+            )
             .build()
+            .apply(applicationContext)
+        val notification = builder.build()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
+            startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
         } else {
-            startForeground(1, notification)
+            startForeground(NOTIFICATION, notification)
         }
     }
 
     override fun onDestroy() {
         scope.cancel()
+        guard.release()
         wakeLock?.let { if (it.isHeld) it.release() }
         running = false
         super.onDestroy()
@@ -214,6 +241,12 @@ class SwimService : Service() {
         private const val TAG = "SwimService"
         private const val SENSOR_TIMEOUT_MS = 10_000L
         private const val CHANNEL = "workout"
+        private const val NOTIFICATION = 1
+        private const val COUNTDOWN_MS = 5000L
+        private const val FORGOTTEN_MS = 3600_000L
+
+        /** Set by the workout screen. */
+        var screenVisible = false
 
         /** The running workout, null when there is none. Only touched on the main thread. */
         var engine: SwimEngine? = null
@@ -224,6 +257,14 @@ class SwimService : Service() {
             private set
         private var poolLength = 25
         private var running = false
+
+        /** Tests share one process. */
+        internal fun reset() {
+            engine = null
+            lastResult = null
+            running = false
+            screenVisible = false
+        }
 
         fun clearResult() {
             lastResult = null
@@ -236,7 +277,7 @@ class SwimService : Service() {
             lastResult = null
             sensors = Sensors.STARTING
             poolLength = pool
-            engine = SwimEngine(workout, pool, cssSec, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+            engine = SwimEngine(workout, pool, cssSec, System.currentTimeMillis(), SystemClock.elapsedRealtime(), COUNTDOWN_MS)
             context.startForegroundService(Intent(context, SwimService::class.java))
         }
     }

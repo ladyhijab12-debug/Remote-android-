@@ -1,11 +1,14 @@
 package com.remote.swim.wear
 
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import com.remote.swim.core.SwimPlan
@@ -17,6 +20,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.shadows.ShadowPowerManager
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -33,17 +39,18 @@ class WatchScreensTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
     @After fun stop() {
-        SwimService.engine?.finish(SystemClock.elapsedRealtime())
-        SwimService.clearResult()
+        SwimService.reset()
     }
 
     @Test fun mainScreenListsThePlan() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        // Three planned workouts plus the free swim.
-        assertEquals(4, activity.findViewById<android.view.ViewGroup>(R.id.workouts).childCount)
+        // Three planned workouts, half an hour and the free swim.
+        assertEquals(5, activity.findViewById<android.view.ViewGroup>(R.id.workouts).childCount)
         activity.shoot("watch-main")
         activity.findViewById<View>(R.id.pool).performClick()
         assertEquals(50, Store(app).plan.pool)
+        activity.findViewById<View>(R.id.lock).performClick()
+        assertFalse(Store(app).swimLock)
     }
 
     @Test fun phonePlanIsNotReappliedOverALocalPoolChange() {
@@ -59,45 +66,165 @@ class WatchScreensTest {
     }
 
     @Test fun wholeWorkoutWithTheButton() {
-        Store(app).plan = SwimPlan(25, 105, listOf(
-            Workout("عتبة", "وتيرة ثابتة", listOf(SwimSet("حرة بوتيرة صعيبة شوية", 2, 50, 20, Zone.THRESHOLD)))
-        ))
-        val activity = Robolectric.buildActivity(
-            SwimActivity::class.java, Intent().putExtra(SwimActivity.EXTRA_INDEX, 0)
-        ).setup().get()
-        activity.shoot("watch-ready")
-        activity.findViewById<View>(R.id.live).performClick()
-        val service = Robolectric.buildService(SwimService::class.java).create().startCommand(0, 1)
-        advance(30)
+        val (controller, service) = startWorkout()
+        val activity = controller.get()
         val e = SwimService.engine!!
+        assertEquals("وجد راسك", activity.text(R.id.title))
+        advance(2)
+        activity.shoot("watch-countdown")
+        advance(4)
+        advance(27)
         e.onHeartRate(132)
         e.onLengths(1, SystemClock.elapsedRealtime())
         advance(1)
         activity.shoot("watch-swim")
 
-        // A tap (water) must do nothing, a long press opens the menu.
-        activity.findViewById<View>(R.id.live).performClick()
-        assertEquals(1, e.lengths)
-        activity.findViewById<View>(R.id.live).performLongClick()
-        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.menu).visibility)
-        activity.shoot("watch-menu")
-        advance(9)
-        assertEquals(View.GONE, activity.findViewById<View>(R.id.menu).visibility)
-
-        activity.back()
-        assertEquals("راحة", activity.text(R.id.title))
-        advance(5)
-        activity.shoot("watch-rest")
-        advance(20)
+        val arrived = e.stepElapsed(SystemClock.elapsedRealtime())
         activity.back()
         advance(1)
+        assertEquals("راحة", activity.text(R.id.title))
+        // The wait for a second press must not end up in the time.
+        assertEquals(arrived, e.lastRep!!.timeMs)
+        advance(4)
+        activity.shoot("watch-rest")
+        advance(20)
+        activity.shoot("watch-swim-manual")
+        activity.back()
+        advance(2)
         assertNull(SwimService.engine)
         assertEquals(100, SwimService.lastResult!!.distance)
         activity.shoot("watch-summary")
+
+        // Water on the summary does not close it at once.
+        activity.findViewById<View>(R.id.live).performClick()
         assertFalse(activity.isFinishing)
         activity.back()
         assertTrue(activity.isFinishing)
         service.destroy()
+    }
+
+    @Test fun waterDoesNothingButThreePressesOpenTheMenu() {
+        val (controller, service) = startWorkout()
+        val activity = controller.get()
+        val e = SwimService.engine!!
+        advance(20)
+        val menu = activity.findViewById<View>(R.id.menu)
+
+        // Splashes: short touches, a sliding hand and two fingers.
+        repeat(5) { activity.touch(MotionEvent.ACTION_DOWN); advance(1); activity.touch(MotionEvent.ACTION_UP) }
+        activity.touch(MotionEvent.ACTION_DOWN)
+        activity.touch(MotionEvent.ACTION_MOVE, 300f)
+        advance(4)
+        activity.touch(MotionEvent.ACTION_UP)
+        assertEquals(View.GONE, menu.visibility)
+        assertTrue(e.step is com.remote.swim.core.Step.Swim)
+
+        activity.back(); activity.back(); activity.back()
+        assertEquals(View.VISIBLE, menu.visibility)
+        activity.shoot("watch-menu")
+        assertEquals("the presses must not count as arriving", 0, e.distance)
+        advance(11)
+        assertEquals(View.GONE, menu.visibility)
+
+        // The way in without a working button: a finger that rests on one spot.
+        activity.touch(MotionEvent.ACTION_DOWN)
+        advance(3)
+        activity.touch(MotionEvent.ACTION_UP)
+        assertEquals(View.VISIBLE, menu.visibility)
+        val finish = activity.findViewById<View>(R.id.menuFinish)
+        finish.performClick()
+        assertFalse("ending takes a second tap", e.isFinished)
+        finish.performClick()
+        assertTrue(e.isFinished)
+        service.destroy()
+    }
+
+    @Test fun screenThatGoesOffIsSwitchedOnAgain() {
+        val (_, service) = startWorkout()
+        advance(1)
+        val power = app.getSystemService(PowerManager::class.java)
+        assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld)
+        val before = ShadowPowerManager.getLatestWakeLock()
+        shadowOf(power).turnScreenOn(false)
+        advance(2)
+        val after = ShadowPowerManager.getLatestWakeLock()
+        assertNotSame(before, after)
+        assertTrue(after.isHeld)
+        SwimService.engine!!.finish(SystemClock.elapsedRealtime())
+        advance(1)
+        assertFalse("no screen lock may outlive the workout", after.isHeld)
+        shadowOf(power).turnScreenOn(true)
+        service.destroy()
+    }
+
+    @Test fun workoutComesBackAfterTheHomeButton() {
+        val (controller, service) = startWorkout()
+        advance(6)
+        drainActivities()
+        controller.pause().stop()                       // Home: the watch face is in front
+        advance(3)
+        val back = shadowOf(app).nextStartedActivity
+        assertEquals(SwimActivity::class.java.name, back.component!!.className)
+        // The system may refuse; then a full-screen notification offers the way back.
+        advance(2)
+        val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+        assertNotNull(notifications.getNotification(2)?.fullScreenIntent)
+        controller.start().resume()
+        advance(1)
+        assertNull(notifications.getNotification(2))
+        assertFalse(SwimService.engine!!.isFinished)
+
+        // Three times in a row means it.
+        repeat(2) {
+            controller.pause().stop(); advance(1)
+            if (it == 0) { controller.start().resume(); advance(1) }
+        }
+        drainActivities()
+        advance(10)
+        assertNull(shadowOf(app).nextStartedActivity)
+        assertNotNull("the workout itself goes on", SwimService.engine)
+        service.destroy()
+    }
+
+    @Test fun withoutTheLockTheWatchMayLeave() {
+        Store(app).swimLock = false
+        val (controller, service) = startWorkout()
+        advance(1)
+        drainActivities()
+        controller.pause().stop()
+        advance(5)
+        assertNull(shadowOf(app).nextStartedActivity)
+        service.destroy()
+    }
+
+    @Test fun workoutIsAnOngoingActivity() {
+        val (_, service) = startWorkout()
+        val notification = shadowOf(service.get()).lastForegroundNotification
+        assertNotNull(notification.contentIntent)
+        assertTrue(notification.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0)
+        assertTrue(notification.extras.keySet().toString(), notification.extras.containsKey("android.wearable.ongoingactivities.EXTENSIONS"))
+        service.destroy()
+    }
+
+    private fun startWorkout(): Pair<ActivityController<SwimActivity>, ServiceController<SwimService>> {
+        Store(app).plan = SwimPlan(25, 105, listOf(
+            Workout("عتبة", "وتيرة ثابتة", listOf(SwimSet("حرة بوتيرة صعيبة شوية", 2, 50, 20, Zone.THRESHOLD)))
+        ))
+        val controller = Robolectric.buildActivity(
+            SwimActivity::class.java, Intent().putExtra(SwimActivity.EXTRA_INDEX, 0)
+        ).setup()
+        controller.get().shoot("watch-ready")
+        controller.get().findViewById<View>(R.id.live).performClick()
+        return controller to Robolectric.buildService(SwimService::class.java).create().startCommand(0, 1)
+    }
+
+    private fun drainActivities() {
+        while (shadowOf(app).nextStartedActivity != null) Unit
+    }
+
+    private fun Activity.touch(action: Int, x: Float = 190f) {
+        val now = SystemClock.uptimeMillis()
+        dispatchTouchEvent(MotionEvent.obtain(now, now, action, x, 190f, 0))
     }
 
     private fun advance(seconds: Long) {

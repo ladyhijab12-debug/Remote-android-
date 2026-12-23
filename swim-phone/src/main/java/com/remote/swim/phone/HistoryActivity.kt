@@ -1,8 +1,11 @@
 package com.remote.swim.phone
 
+import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.remote.swim.core.Stats
 import com.remote.swim.core.SwimResult
 import com.remote.swim.core.formatTime
 import com.remote.swim.phone.databinding.ActivityHistoryBinding
@@ -14,6 +17,7 @@ import java.util.Locale
 class HistoryActivity : AppCompatActivity() {
     private lateinit var ui: ActivityHistoryBinding
     private lateinit var store: Store
+    private val dayFormat = SimpleDateFormat("dd/MM/yyyy", Locale.US)
     private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,6 +29,7 @@ class HistoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyScreenOn(store)
         render()
     }
 
@@ -33,6 +38,15 @@ class HistoryActivity : AppCompatActivity() {
         ui.summary.text =
             if (results.isEmpty()) "مازال ما كاين والو. سالي حصة فالساعة وغادي تبان هنا."
             else "عدد الحصص: ${results.size} · المجموع: ${results.sumOf { it.distance }} م"
+        ui.charts.visibility = if (results.isEmpty()) View.GONE else View.VISIBLE
+        val now = System.currentTimeMillis()
+        ui.weeks.show(Stats.weeks(results, now, WEEKS), now, store.weekGoal)
+        val records = Stats.records(results)
+        ui.recordsTitle.visibility = if (records.isEmpty()) View.GONE else View.VISIBLE
+        ui.records.visibility = ui.recordsTitle.visibility
+        ui.records.text = records.joinToString("\n") {
+            "${it.distance} م: ${formatTime(it.timeMs)} · ${dayFormat.format(Date(it.startedAt))}"
+        }
         ui.list.removeAllViews()
         results.forEach { r ->
             val card = RowCardBinding.inflate(layoutInflater, ui.list, true)
@@ -49,6 +63,25 @@ class HistoryActivity : AppCompatActivity() {
     }
 
     private fun showDetail(r: SwimResult) {
+        val text = describe(r)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title(r))
+            .setMessage(text)
+            .setPositiveButton("سد", null)
+            .setNegativeButton("شارك") { _, _ -> share(r, text) }
+            .setNeutralButton("مسح") { _, _ -> confirmDelete(r) }
+            .show()
+    }
+
+    private fun title(r: SwimResult) = "${r.distance} م · مسبح ${r.pool} م"
+
+    private fun share(r: SwimResult, text: String) {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "${r.name}\n${title(r)}\n${dateFormat.format(Date(r.startedAt))}\n\n$text")
+        startActivity(Intent.createChooser(send, "شارك الحصة"))
+    }
+
+    private fun describe(r: SwimResult): String {
         val reps = r.reps.mapIndexed { i, rep ->
             buildString {
                 append("${i + 1}. ${rep.label}\n${rep.distance}م فـ ${formatTime(rep.timeMs)}")
@@ -56,12 +89,7 @@ class HistoryActivity : AppCompatActivity() {
                 rep.swolf?.let { append(" · SWOLF $it") }
             }
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle("${r.distance} م · مسبح ${r.pool} م")
-            .setMessage(overview(r) + "\n\n" + reps.joinToString("\n\n"))
-            .setPositiveButton("سد", null)
-            .setNeutralButton("مسح") { _, _ -> confirmDelete(r) }
-            .show()
+        return overview(r) + "\n\n" + reps.joinToString("\n\n")
     }
 
     private fun confirmDelete(r: SwimResult) {
@@ -73,5 +101,9 @@ class HistoryActivity : AppCompatActivity() {
             }
             .setNegativeButton("لا", null)
             .show()
+    }
+
+    private companion object {
+        const val WEEKS = 8
     }
 }

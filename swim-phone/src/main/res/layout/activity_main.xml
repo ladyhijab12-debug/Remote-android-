@@ -14,20 +14,26 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/send" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="صيفط البرنامج للساعة" android:layout_marginTop="10dp" />
         <LinearLayout android:id="@+id/history" style="@style/Card" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground">
             <TextView android:id="@+id/weekDistance" style="@style/Title" />
+            <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/weekProgress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" app:trackThickness="8dp" app:trackCornerRadius="4dp" />
             <TextView android:id="@+id/weekDetail" style="@style/Dim" />
         </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/goalEdit" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/screenOn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الشاشة تبقى شاعلة فهاد التطبيق" android:textColor="@color/text" android:textSize="15sp" />
         <TextView style="@style/Section" android:text="المسبح" />
         <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/poolGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" app:singleSelection="true" app:selectionRequired="true">
             <com.google.android.material.button.MaterialButton android:id="@+id/pool25" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="25 م" />
             <com.google.android.material.button.MaterialButton android:id="@+id/pool50" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="50 م" />
             <com.google.android.material.button.MaterialButton android:id="@+id/poolOther" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="آخر" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
-        <TextView style="@style/Section" android:text="برنامج جاهز على حساب المستوى" />
-        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/levelGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" app:singleSelection="true" app:selectionRequired="false">
-            <com.google.android.material.button.MaterialButton android:id="@+id/beginner" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="مبتدئ" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/intermediate" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="متوسط" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/advanced" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="متقدم" />
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+        <TextView style="@style/Section" android:text="برنامج جاهز" />
+        <com.google.android.material.chip.ChipGroup android:id="@+id/levelGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" app:singleSelection="true">
+            <com.google.android.material.chip.Chip android:id="@+id/beginner" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="مبتدئ" />
+            <com.google.android.material.chip.Chip android:id="@+id/intermediate" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متوسط" />
+            <com.google.android.material.chip.Chip android:id="@+id/advanced" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متقدم" />
+            <com.google.android.material.chip.Chip android:id="@+id/halfHour" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="نص ساعة" />
+            <com.google.android.material.chip.Chip android:id="@+id/speed" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="سرعة" />
+            <com.google.android.material.chip.Chip android:id="@+id/openWater" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ماء مفتوح" />
+        </com.google.android.material.chip.ChipGroup>
         <TextView style="@style/Section" android:text="الوتيرة ديالك (CSS)" />
         <TextView android:id="@+id/css" style="@style/Dim" android:layout_marginTop="4dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/cssEdit" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="دخّل وقت 400م و200م" />

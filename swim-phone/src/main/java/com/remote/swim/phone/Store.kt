@@ -1,7 +1,9 @@
 package com.remote.swim.phone
 
+import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.view.WindowManager
 import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -22,6 +24,15 @@ class Store(context: Context) {
         get() = prefs.getString("plan", null)
             ?.let { runCatching { SwimPlan.fromJson(JSONObject(it)) }.getOrNull() } ?: SwimPlan.DEFAULT
         set(value) = prefs.edit().putString("plan", value.toJson().toString()).apply()
+
+    /** Metres per week; 0 means no goal. */
+    var weekGoal: Int
+        get() = prefs.getInt("weekGoal", 0)
+        set(value) = prefs.edit().putInt("weekGoal", value).apply()
+
+    var keepScreenOn: Boolean
+        get() = prefs.getBoolean("screenOn", true)
+        set(value) = prefs.edit().putBoolean("screenOn", value).apply()
 
     fun results(): List<SwimResult> = dir.listFiles { f -> f.extension == "json" }.orEmpty()
         .mapNotNull { runCatching { SwimResult.fromJson(JSONObject(it.readText())) }.getOrNull() }
@@ -57,6 +68,12 @@ class Store(context: Context) {
             onDone()
         }
     }
+}
+
+/** Only this app's screens stay on; the phone's own timeout is untouched. */
+fun Activity.applyScreenOn(store: Store) {
+    if (store.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 }
 
 fun Uri.isResult() = path.orEmpty().startsWith(Sync.RESULT_PREFIX)

@@ -81,7 +81,8 @@
             <TextView android:id="@+id/menuBack" style="@style/WatchButton" android:text="رجع للسباحة" />
             <TextView android:id="@+id/menuPause" style="@style/WatchButton" />
             <TextView android:id="@+id/menuUndo" style="@style/WatchButton" android:text="باقي ما وصلتش" />
-            <TextView android:id="@+id/menuFinish" style="@style/WatchButton" android:text="سالي الحصة" android:textColor="@color/danger" />
+            <TextView android:id="@+id/menuFinish" style="@style/WatchButton" android:textColor="@color/danger" />
+            <TextView android:id="@+id/menuLock" style="@style/WatchButton" />
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

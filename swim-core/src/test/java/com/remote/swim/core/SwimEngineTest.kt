@@ -146,6 +146,9 @@ class SwimEngineTest {
             assertEquals(listOf(1000, 1200, 1000), totals(Programs.BEGINNER, pool))
             assertEquals(listOf(2200, 2600, 2300), totals(Programs.INTERMEDIATE, pool))
             assertEquals(listOf(3600, 3600, 3800), totals(Programs.ADVANCED, pool))
+            assertEquals(listOf(900, 900, 900), totals(Programs.HALF_HOUR, pool))
+            assertEquals(listOf(1600, 1700, 1800), totals(Programs.SPEED, pool))
+            assertEquals(listOf(1700, 2100, 2300), totals(Programs.OPEN_WATER, pool))
         }
     }
 
@@ -156,5 +159,91 @@ class SwimEngineTest {
         e.onLengths(2, 50_000)
         val r = e.result(0)
         assertEquals(r, SwimResult.fromJson(JSONObject(r.toJson().toString())))
+    }
+
+    @Test fun countdownComesBeforeTheSession() {
+        val e = SwimEngine(Workout("t", "", listOf(SwimSet("free", 1, 50, 0))), 25, 0, 1L, 0, countdownMs = 5000)
+        assertTrue(e.isCountdown)
+        assertEquals(emptyList<Cue>(), e.drainCues())
+        e.tick(2500)
+        e.tick(5100)
+        assertEquals(listOf(Cue.GET_READY, Cue.SWIM), e.drainCues())
+        assertFalse(e.isCountdown)
+        e.onLengths(2, 45_000)
+        assertEquals(40_000, e.result(0).durationMs)
+        assertEquals(40_000, e.lastRep!!.timeMs)
+    }
+
+    @Test fun pressCanCutTheCountdownShort() {
+        val e = SwimEngine(Workout("t", "", listOf(SwimSet("free", 1, 50, 0))), 25, 0, 1L, 0, countdownMs = 5000)
+        e.press(1000)
+        assertTrue(e.step is Step.Swim)
+        assertEquals(2000, e.totalElapsed(3000))
+    }
+
+    @Test fun pressingAtTheWallTheSensorJustSawKeepsTheRest() {
+        val e = engine(SwimSet("free", 2, 50, 20))
+        e.onLengths(2, 48_000, now = 50_000)
+        e.press(51_000)
+        assertTrue(e.step is Step.Rest)
+        e.press(54_000)                    // now it really means "I go"
+        assertTrue(e.step is Step.Swim)
+        assertEquals(50, e.distance)
+    }
+
+    @Test fun goingJustAsTheRestEndsDoesNotSkipARep() {
+        val e = engine(SwimSet("free", 3, 50, 20))
+        e.press(40_000)
+        e.tick(60_100)
+        e.press(61_000)
+        assertEquals(50, e.distance)
+        assertEquals(2, (e.step as Step.Swim).rep)
+    }
+
+    @Test fun showsHowLateTheSwimmerIs() {
+        val e = engine(SwimSet("t", 1, 100, 0, Zone.THRESHOLD), css = 100)
+        assertNull(e.behindTargetMs)
+        e.onLengths(1, 27_000)
+        assertEquals(2000L, e.behindTargetMs)
+        e.pause(30_000)
+        e.resume(90_000)
+        assertEquals(2000L, e.behindTargetMs)
+        e.onLengths(1, 60_000 + 49_000)
+        assertEquals(-1000L, e.behindTargetMs)
+    }
+
+    @Test fun freeSwimMarksHundredsAndTheTimeGoal() {
+        val e = SwimEngine(Workout.HALF_HOUR, 25, 0, 1L, 0)
+        e.drainCues()
+        e.onLengths(3, 90_000)
+        assertEquals(emptyList<Cue>(), e.drainCues())
+        e.onLengths(1, 120_000)
+        assertEquals(listOf(Cue.MARK), e.drainCues())
+        e.tick(1_799_000)
+        assertEquals(emptyList<Cue>(), e.drainCues())
+        e.tick(1_800_000)
+        e.tick(1_800_200)
+        assertEquals(listOf(Cue.GOAL), e.drainCues())
+        assertFalse(e.isFinished)
+        assertEquals(Workout.HALF_HOUR, Workout.fromJson(JSONObject(Workout.HALF_HOUR.toJson().toString())))
+    }
+
+    @Test fun recordsAndWeeks() {
+        val day = 24 * 3600_000L
+        // Wednesday 2026-12-23 12:00 UTC
+        val now = 1_798_027_200_000L
+        fun session(at: Long, vararg reps: Pair<Int, Long>) = SwimResult(
+            at, "s", 25, 1, 0, 0, reps.map { (d, t) -> RepResult("r", d, d / 25, t, 0, 0) },
+        )
+        val all = listOf(
+            session(now, 100 to 110_000L, 50 to 52_000L),
+            session(now - 3 * day, 100 to 105_000L, 100 to 5_000L),     // Sunday: last week; 5 s is a slip
+            session(now - 10 * day, 400 to 480_000L),
+            session(now - 300 * day, 50 to 60_000L),
+        )
+        assertEquals(listOf(0, 400, 200, 150), Stats.weeks(all, now, 4))
+        assertEquals(listOf(50 to 52_000L, 100 to 105_000L, 400 to 480_000L),
+            Stats.records(all).map { it.distance to it.timeMs })
+        assertEquals(emptyList<SwimRecord>(), Stats.records(emptyList()))
     }
 }

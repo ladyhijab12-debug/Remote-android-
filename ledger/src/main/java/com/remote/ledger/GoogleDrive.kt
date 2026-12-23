@@ -25,6 +25,10 @@ object GoogleDrive {
         Scope("https://www.googleapis.com/auth/drive.readonly"),
     )
 
+    // Only files the user owns: anyone can share a folder with the same name into this Drive,
+    // and its lines would otherwise be imported into the accounts.
+    private const val MINE = "trashed=false and 'me' in owners"
+
     class HttpError(val code: Int, message: String) : IOException(message)
 
     /** Thrown when Google needs the user to choose the account / allow access again. */
@@ -97,12 +101,12 @@ object GoogleDrive {
     }
 
     fun findFolders(token: String, name: String) =
-        list(token, "mimeType='application/vnd.google-apps.folder' and name=${quote(name)} and trashed=false")
+        list(token, "mimeType='application/vnd.google-apps.folder' and name=${quote(name)} and $MINE")
 
     fun filesIn(token: String, folderId: String) =
-        list(token, "${quote(folderId)} in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'")
+        list(token, "${quote(folderId)} in parents and $MINE and mimeType!='application/vnd.google-apps.folder'")
 
-    fun findByName(token: String, name: String) = list(token, "name=${quote(name)} and trashed=false")
+    fun findByName(token: String, name: String) = list(token, "name=${quote(name)} and $MINE")
 
     fun download(token: String, id: String): String =
         open(token, "https://www.googleapis.com/drive/v3/files/$id?alt=media").body()

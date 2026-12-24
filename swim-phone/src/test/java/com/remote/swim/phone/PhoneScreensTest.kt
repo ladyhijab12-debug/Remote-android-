@@ -1,12 +1,9 @@
 package com.remote.swim.phone
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -154,11 +151,6 @@ class PhoneScreensTest {
         4*200 m en crawl normal recup :20 secondes.
     """.trimIndent()
 
-    private fun dialog(): AlertDialog {
-        shadowOf(Looper.getMainLooper()).idle()
-        return org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
-    }
-
     @Test fun copiedProgramStaysWholeAndGoesToTheWatch() {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", coach))
@@ -224,37 +216,40 @@ class PhoneScreensTest {
     private fun numbers() = Store(app).watchPlan().workouts.mapNotNull { MonthPlan.number(it.name) }
 
     @Test fun theMonthRunsFromTheStartToTheNextOne() {
-        val a = Robolectric.buildActivity(MonthActivity::class.java).setup().get()
+        val controller = Robolectric.buildActivity(MonthActivity::class.java).setup()
+        val a = controller.get()
         a.shoot("phone-month-preview")
         assertEquals("nothing goes to the watch before the start", emptyList<Int>(), numbers())
         a.findViewById<View>(R.id.strong).performClick()
         assertNull(Store(app).month)
         a.findViewById<View>(R.id.start).performClick()
         assertEquals(MonthPlan.Level.STRONG, Store(app).month!!.level)
-        assertEquals((1..7).toList(), numbers())
-        assertEquals("the own workouts stay", 10, Store(app).watchPlan().workouts.size)
+        assertEquals((1..4).toList(), numbers())
+        assertEquals("the own workouts stay", 7, Store(app).watchPlan().workouts.size)
 
         a.findViewById<View>(R.id.medium).performClick()
         val month = Store(app).month!!
         swim(month.sessions[0])
         swim(month.sessions[1], at = System.currentTimeMillis() + 1)
-        assertEquals((3..9).toList(), numbers())
+        assertEquals((3..6).toList(), numbers())
 
         // The third one without the watch.
         val sessions = a.findViewById<ViewGroup>(R.id.sessions)
         fun row(n: Int) = (0 until sessions.childCount).map(sessions::getChildAt).filter { it.findViewById<View>(R.id.mark) != null }[n - 1]
         row(3).performClick()
-        dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals((4..10).toList(), numbers())
-        assertEquals("درتي 3 من 30", a.findViewById<TextView>(R.id.progressText).text.toString())
+        val page = Robolectric.buildActivity(SessionActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
+        page.findViewById<View>(R.id.done).performClick()
+        controller.pause().resume()
+        assertEquals((4..7).toList(), numbers())
+        assertEquals("درتي 3 من 16", a.findViewById<TextView>(R.id.progressText).text.toString())
         a.shoot("phone-month")
-        row(5).performClick()
-        dialog().window!!.decorView.shoot("phone-month-session")
+        row(1).performClick()
+        val swum = Robolectric.buildActivity(SessionActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
+        assertEquals("the watch has it", View.GONE, swum.findViewById<View>(R.id.done).visibility)
         Robolectric.buildActivity(MainActivity::class.java).setup().get().shoot("phone-main-month")
 
-        Store(app).month = month.copy(marked = (1..29).toSet())
-        swim(month.sessions[29], at = System.currentTimeMillis() + 2) { if (it.reps > 1) 60 else if (it.distance == 400) 480 else 225 }
+        Store(app).month = month.copy(marked = (1..15).associateWith { 0L })
+        swim(month.sessions[15], at = System.currentTimeMillis() + 2) { if (it.reps > 1) 60 else if (it.distance == 400) 480 else 225 }
         val end = Robolectric.buildActivity(MonthActivity::class.java).setup().get()
         end.shoot("phone-month-end")
         assertEquals(emptyList<Int>(), numbers())
@@ -334,16 +329,5 @@ class PhoneScreensTest {
         paste.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertTrue(paste.isShowing)
         assertNull(shadowOf(a).nextStartedActivity)
-    }
-
-    private fun Activity.shoot(name: String) = window.decorView.shoot(name)
-
-    private fun View.shoot(name: String) {
-        shadowOf(Looper.getMainLooper()).idle()
-        val v = this
-        val bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-        v.draw(Canvas(bitmap))
-        File("build/screens").mkdirs()
-        File("build/screens/$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

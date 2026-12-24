@@ -70,18 +70,18 @@ class WatchScreensTest {
     }
 
     @Test fun theMonthFromThePhoneIsReadyToSwim() {
-        val sessions = Month(MonthPlan.Level.MEDIUM, 0, 0, setOf(1, 2, 3)).next(emptyList())
+        val sessions = Month(MonthPlan.Level.MEDIUM, 0, 0, mapOf(1 to 0L, 2 to 0L, 3 to 0L)).next(emptyList())
         Store(app).savePhonePlan(SwimPlan.DEFAULT.copy(workouts = sessions + SwimPlan.DEFAULT.workouts).toJson().toString())
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         val list = main.findViewById<android.view.ViewGroup>(R.id.workouts)
-        assertEquals(11, list.childCount)
-        assertTrue((list.getChildAt(0) as TextView).text.startsWith("4/30 عتبة"))
+        assertEquals(8, list.childCount)
+        assertTrue((list.getChildAt(0) as TextView).text.startsWith("4/16 هوائي طويل"))
         main.findViewById<View>(R.id.scroll).scrollTo(0, 60)
         main.shoot("watch-month")
         list.getChildAt(0).performClick()
         val ready = Robolectric.buildActivity(SwimActivity::class.java, shadowOf(main).nextStartedActivity).setup().get()
         ready.shoot("watch-month-ready")
-        assertEquals("4/30 عتبة", ready.text(R.id.title))
+        assertEquals("4/16 هوائي طويل", ready.text(R.id.title))
     }
 
     /** After every session the phone sends the next ones by itself, also while the list is on the screen. */

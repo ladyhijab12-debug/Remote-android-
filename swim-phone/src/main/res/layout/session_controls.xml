@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Under the picture. The buttons keep their order in Arabic too, as in every player. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:layoutDirection="ltr"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="horizontal">
+        <ImageButton android:id="@+id/sound" style="@style/Control" />
+    </LinearLayout>
+    <ImageButton android:id="@+id/previous" style="@style/Control" android:contentDescription="التمرين اللي قبل" android:src="@drawable/ic_previous" />
+    <ImageButton android:id="@+id/play" style="@style/Control" android:layout_width="64dp" android:layout_height="56dp" />
+    <ImageButton android:id="@+id/next" style="@style/Control" android:contentDescription="التمرين الجاي" android:src="@drawable/ic_next" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="end" android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton android:id="@+id/real" style="@style/Widget.Material3.Button.TextButton.Icon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="فيديو حقيقي ديال هاد التمرين فيوتيوب" android:paddingHorizontal="8dp" android:text="يوتيوب" app:icon="@drawable/ic_video" app:iconPadding="4dp" />
+    </LinearLayout>
+</LinearLayout>

@@ -10,10 +10,10 @@
         android:orientation="vertical"
         android:padding="20dp">
         <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="برنامج الشهر" />
-        <TextView style="@style/Dim" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp" android:text="30 حصة بين التحمل والهوائي. المسافة كتزاد شوية 3 أسابيع، والأسبوع الرابع خفيف باش الجسم يرتاح. بغيتي نهار راحة كامل؟ خودو فبلاصة حصة «استشفاء»." />
+        <TextView style="@style/Dim" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp" android:text="16 حصة: 4 فالأسبوع، بين التحمل والهوائي. المسافة كتزاد شوية 3 أسابيع، والأسبوع الرابع خفيف وكيسالي بالاختبار." />
         <LinearLayout android:id="@+id/running" style="@style/Card">
             <TextView android:id="@+id/progressText" style="@style/Title" android:textSize="22sp" />
-            <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="30" app:trackColor="@color/track" app:trackThickness="10dp" app:trackCornerRadius="5dp" app:trackStopIndicatorSize="0dp" />
+            <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="16" app:trackColor="@color/track" app:trackThickness="10dp" app:trackCornerRadius="5dp" app:trackStopIndicatorSize="0dp" />
             <TextView android:id="@+id/progressDetail" style="@style/Dim" android:layout_marginTop="8dp" />
             <com.google.android.material.button.MaterialButton android:id="@+id/usePace" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="-10dp" android:text="استعمل هاد الوتيرة" />
         </LinearLayout>
@@ -25,6 +25,23 @@
         </com.google.android.material.button.MaterialButtonToggleGroup>
         <TextView android:id="@+id/levelDetail" style="@style/Dim" android:layout_marginTop="4dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/start" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" />
+        <TextView style="@style/Section" android:text="أيام السباحة" />
+        <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/days" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp">
+            <com.google.android.material.button.MaterialButton android:id="@+id/monday" style="@style/Day" android:text="إثنين" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/tuesday" style="@style/Day" android:text="ثلاثاء" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/wednesday" style="@style/Day" android:text="أربعاء" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/thursday" style="@style/Day" android:text="خميس" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/friday" style="@style/Day" android:text="جمعة" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/saturday" style="@style/Day" android:text="سبت" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/sunday" style="@style/Day" android:text="أحد" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+        <TextView android:id="@+id/daysDetail" style="@style/Dim" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/remind" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="ذكرني نهار السباحة" android:textColor="@color/text" android:textSize="16sp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/remindTime" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textSize="18sp" />
+        </LinearLayout>
+        <com.remote.swim.phone.SessionCalendar android:id="@+id/calendar" style="@style/Card" />
+        <TextView android:id="@+id/hint" style="@style/Dim" android:layout_marginTop="22dp" android:text="ورك على أي حصة باش تشوف الشرح ديالها بالفيديو." />
         <LinearLayout android:id="@+id/sessions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
         <com.google.android.material.button.MaterialButton android:id="@+id/stop" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="وقف برنامج الشهر" android:textColor="@color/danger" />
     </LinearLayout>

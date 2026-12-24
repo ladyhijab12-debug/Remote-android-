@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.remote.swim.core.Drill
 import com.remote.swim.core.Drills
+import com.remote.swim.core.Move
 import com.remote.swim.core.SwimSet
 import com.remote.swim.core.Workout
 import com.remote.swim.core.with
@@ -29,6 +30,7 @@ class DrillsActivity : AppCompatActivity() {
                 name.text = drill.name
                 how.text = drill.how
                 feel.text = "ركز على: ${drill.feel}"
+                watch.setOnClickListener { startActivity(SessionActivity.intent(this@DrillsActivity, Move.of(drill.set), drill.name)) }
                 add.setOnClickListener { choose(drill) }
             }
         }
@@ -54,7 +56,8 @@ class DrillsActivity : AppCompatActivity() {
                         store.plan = store.plan.let { p ->
                             p.copy(workouts = p.workouts.mapIndexed { n, w -> if (n == i) w.with(drill) else w })
                         }
-                        toast("تزاد فـ «${workout.name}». ما تنساش تصيفط البرنامج للساعة")
+                        store.sendPlan {}
+                        toast("تزاد فـ «${workout.name}»، وكيوصل للساعة بوحدو")
                     }
                 }
             }

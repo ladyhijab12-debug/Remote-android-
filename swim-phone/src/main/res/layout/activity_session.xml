@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picture stays at the top while the list of exercises scrolls. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl"
+    android:orientation="vertical">
+    <com.remote.swim.phone.LessonView android:id="@+id/lesson" android:layout_width="match_parent" android:layout_height="wrap_content" android:contentDescription="شرح بالفيديو" />
+    <include android:id="@+id/controls" layout="@layout/session_controls" />
+    <TextView android:id="@+id/step" style="@style/Section" android:layout_marginTop="0dp" android:paddingHorizontal="20dp" android:textDirection="rtl" android:textSize="16sp" />
+    <TextView android:id="@+id/caption" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:lineSpacingExtra="3dp" android:paddingHorizontal="20dp" android:textColor="@color/text" android:textDirection="rtl" android:textSize="18sp" />
+    <TextView android:id="@+id/noVoice" style="@style/Dim" android:foreground="?attr/selectableItemBackground" android:paddingHorizontal="20dp" android:paddingVertical="8dp" android:text="الصوت بالعربية ما كاينش فهاد التليفون، داكشي علاش الشرح غير مكتوب. ورك هنا باش تزيد الصوت." android:textColor="@color/time" android:visibility="gone" />
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:background="@color/track" />
+    <include android:id="@+id/details" layout="@layout/session_details" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+</LinearLayout>

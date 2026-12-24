@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         Wearable.getDataClient(this).addListener(dataListener)
         store.fetchResults { renderWeek() }
         checkWatch()
+        Reminder.set(this)
     }
 
     override fun onPause() {
@@ -231,6 +232,8 @@ class MainActivity : AppCompatActivity() {
             card.paintTop(Tone.of(w))
             card.detail.text = w.describe()
             card.root.setOnClickListener { edit(i) }
+            card.watch.visibility = View.VISIBLE
+            card.watch.setOnClickListener { startActivity(SessionActivity.intent(this, w, i)) }
         }
         renderWeek()
     }
@@ -251,8 +254,13 @@ class MainActivity : AppCompatActivity() {
         ui.month.subtitle.text = when {
             month == null -> "بين التحمل والهوائي، متوازن وكل حصة جديدة"
             next == null -> "كملتي الشهر. تبارك الله"
-            else -> "الجاية: ${next.name} · ${next.totalDistance(store.plan.pool)} م"
+            else -> listOfNotNull(
+                "الجاية: ${next.name}", "${next.totalDistance(store.plan.pool)} م",
+                month.agenda(results, store.days, today(), zone).values.firstOrNull()?.said(),
+            ).joinToString(" · ")
         }
+        ui.month.watch.visibility = if (next != null) View.VISIBLE else View.GONE
+        ui.month.watch.setOnClickListener { startActivity(SessionActivity.intent(this, next ?: return@setOnClickListener)) }
         ui.month.detail.text = next?.describe() ?: if (month == null) "ورك باش تختار المستوى وتبدا" else "ورك باش تبدا شهر جديد"
     }
 

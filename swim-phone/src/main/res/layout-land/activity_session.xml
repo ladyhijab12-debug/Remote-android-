@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- On its side the phone shows only the picture, with the text over it. The buttons come when it is paused. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="rtl">
+    <com.remote.swim.phone.LessonView android:id="@+id/lesson" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="شرح بالفيديو" />
+    <include android:id="@+id/controls" layout="@layout/session_controls" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="@dimen/lesson_text" android:layout_gravity="bottom" android:paddingBottom="10dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:background="#B3081521" android:gravity="center" android:orientation="vertical" android:paddingHorizontal="20dp">
+            <TextView android:id="@+id/step" style="@style/Section" android:layout_marginTop="0dp" android:gravity="center_horizontal" android:maxLines="1" android:textDirection="rtl" />
+            <TextView android:id="@+id/caption" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_horizontal" android:textColor="@color/text" android:textDirection="rtl" android:textSize="17sp" />
+        </LinearLayout>
+    </FrameLayout>
+    <TextView android:id="@+id/noVoice" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" tools:ignore="UselessLeaf" />
+    <include android:id="@+id/details" layout="@layout/session_details" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" />
+</FrameLayout>

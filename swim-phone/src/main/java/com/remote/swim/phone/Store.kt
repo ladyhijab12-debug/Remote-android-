@@ -16,6 +16,7 @@ import com.remote.swim.core.SwimResult
 import com.remote.swim.core.Sync
 import org.json.JSONObject
 import java.io.File
+import java.time.DayOfWeek
 
 /** The plan and all results on the phone, plus the exchange with the watch. */
 class Store(context: Context) {
@@ -50,6 +51,24 @@ class Store(context: Context) {
         get() = prefs.getBoolean("screenOn", true)
         set(value) = prefs.edit().putBoolean("screenOn", value).apply()
 
+    /** Whether the explanation of a session is read out. */
+    var voice: Boolean
+        get() = prefs.getBoolean("voice", true)
+        set(value) = prefs.edit().putBoolean("voice", value).apply()
+
+    /** The days of the week on which the user swims. */
+    var days: Set<DayOfWeek>
+        get() = prefs.getString("days", "").orEmpty().map { DayOfWeek.of(it.digitToInt()) }.toSet()
+        set(value) = prefs.edit().putString("days", value.sorted().joinToString("") { "${it.value}" }).apply()
+
+    /** Whether the phone reminds of the session on those days, and when: in minutes after midnight. */
+    var reminder: Boolean
+        get() = prefs.getBoolean("reminder", false)
+        set(value) = prefs.edit().putBoolean("reminder", value).apply()
+    var remindTime: Int
+        get() = prefs.getInt("remindTime", 18 * 60)
+        set(value) = prefs.edit().putInt("remindTime", value).apply()
+
     init {
         // Up to 2.3 there were ready workouts of half an hour. They go here too, unless they were changed.
         if (!prefs.getBoolean(NO_HALF_HOUR, false)) {
@@ -57,10 +76,18 @@ class Store(context: Context) {
             if (left.size < plan.workouts.size) plan = plan.copy(workouts = left.ifEmpty { SwimPlan.DEFAULT.workouts })
             prefs.edit().putBoolean(NO_HALF_HOUR, true).apply()
         }
+        // Up to 2.4 a month had 30 sessions, six a week.
+        if (!prefs.getBoolean(FOUR_A_WEEK, false)) {
+            prefs.edit().putBoolean(FOUR_A_WEEK, true).apply()
+            month?.let {
+                month = it.shortened(results())
+                sendPlan {}
+            }
+        }
     }
 
     fun startMonth(level: MonthPlan.Level) {
-        month = Month(level, months, System.currentTimeMillis())
+        month = Month(level, months, now())
         months++
     }
 
@@ -118,6 +145,7 @@ class Store(context: Context) {
     private companion object {
         const val POOL_AT = "poolAt"
         const val NO_HALF_HOUR = "noHalfHour"
+        const val FOUR_A_WEEK = "fourAWeek"
         val HALF_HOUR = listOf("1. تقنية 30 د", "2. تحمل 30 د", "3. وتيرة 30 د")
     }
 }

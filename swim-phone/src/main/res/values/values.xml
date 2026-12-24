@@ -15,6 +15,9 @@
     <color name="heart">#FFFF7088</color>
     <color name="danger">#FFFF8585</color>
 
+    <!-- How much of the picture the text covers: on its side the phone shows it over the picture. -->
+    <dimen name="lesson_text">0dp</dimen>
+
     <style name="Theme.Swim" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
         <item name="colorOnPrimary">@color/on_brand</item>
@@ -61,6 +64,24 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/text_dim</item>
         <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="Control">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@color/control</item>
+    </style>
+
+    <style name="Day" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
     </style>
 
     <style name="Field" parent="Widget.Material3.TextInputLayout.OutlinedBox.Dense">

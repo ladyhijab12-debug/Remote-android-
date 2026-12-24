@@ -2,6 +2,7 @@ package com.remote.swim.phone
 
 import android.os.Bundle
 import android.text.SpannableStringBuilder
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
@@ -11,10 +12,13 @@ import com.remote.swim.core.SwimSet
 import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
 import com.remote.swim.core.Zone
+import com.remote.swim.core.estimateSec
+import com.remote.swim.core.fitTo
+import com.remote.swim.core.planPace
 import com.remote.swim.phone.databinding.ActivityEditBinding
 import com.remote.swim.phone.databinding.RowSetBinding
 
-/** Edits one workout, or creates one when no index is given. */
+/** Edits one workout, or creates one, empty or from [EXTRA_WORKOUT], when no index is given. */
 class EditActivity : AppCompatActivity() {
     private class Row(val ui: RowSetBinding, var zone: Zone)
 
@@ -32,7 +36,7 @@ class EditActivity : AppCompatActivity() {
         ui.title.paintTitle()
         ui.save.paint(Tone.EASY)
 
-        val workout = savedInstanceState?.getString(STATE)
+        val workout = (savedInstanceState?.getString(STATE) ?: intent.getStringExtra(EXTRA_WORKOUT))
             ?.let { Workout.fromJson(org.json.JSONObject(it)) }
             ?: store.plan.workouts.getOrNull(index)
             ?: Workout("حصة جديدة", "", listOf(NEW_SET))
@@ -40,14 +44,17 @@ class EditActivity : AppCompatActivity() {
         ui.focus.setText(workout.focus)
         workout.sets.forEach(::addRow)
         updateTotal()
+        if (intent.getBooleanExtra(EXTRA_GUESSED, false)) ui.note.visibility = View.VISIBLE
 
+        ui.halfHour.paint(Tone.ENDURANCE)
+        ui.halfHour.setOnClickListener { fitHalfHour() }
         ui.addSet.setOnClickListener {
             addRow(NEW_SET)
             updateTotal()
         }
         ui.save.setOnClickListener { save() }
         ui.delete.setOnClickListener { confirmDelete() }
-        ui.delete.visibility = if (index >= 0) android.view.View.VISIBLE else android.view.View.GONE
+        ui.delete.visibility = if (index >= 0) View.VISIBLE else View.GONE
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -66,7 +73,7 @@ class EditActivity : AppCompatActivity() {
             reps.setText(set.reps.toString())
             distance.setText(set.distance.toString())
             rest.setText(set.restSec.toString())
-            listOf(reps, distance).forEach { it.doAfterTextChanged { updateTotal() } }
+            listOf(reps, distance, rest).forEach { it.doAfterTextChanged { updateTotal() } }
             zone.show(set.zone)
             zone.setOnClickListener {
                 MaterialAlertDialogBuilder(this@EditActivity)
@@ -98,6 +105,18 @@ class EditActivity : AppCompatActivity() {
         paint(Tone.of(zone))
     }
 
+    private fun fitHalfHour() {
+        val sets = rows.map(::read)
+        if (sets.isEmpty() || null in sets) return askNumbers()
+        val half = Workout("", "", sets.filterNotNull()).fitTo(MainActivity.HALF_HOUR_SEC, planPace(store.plan.cssSec))
+        rows.clear()
+        ui.sets.removeAllViews()
+        half.sets.forEach(::addRow)
+        updateTotal()
+    }
+
+    private fun askNumbers() = Toast.makeText(this, "عمر التكرار والمسافة فكل مجموعة", Toast.LENGTH_LONG).show()
+
     /** Null when a number is missing or out of range. */
     private fun read(row: Row): SwimSet? {
         val reps = row.ui.reps.text.toString().toIntOrNull()?.takeIf { it in 1..100 } ?: return null
@@ -107,16 +126,15 @@ class EditActivity : AppCompatActivity() {
     }
 
     private fun updateTotal() {
-        val total = Workout("", "", rows.mapNotNull(::read)).totalDistance(store.plan.pool)
-        ui.total.text = "المجموع: $total م"
+        val workout = Workout("", "", rows.mapNotNull(::read))
+        val seconds = workout.estimateSec(planPace(store.plan.cssSec))
+        ui.total.text = "المجموع: ${workout.totalDistance(store.plan.pool)} م · تقريبا ${(seconds + 30) / 60} دقيقة"
+        ui.halfHour.visibility = if (seconds > MainActivity.HALF_HOUR_SEC) View.VISIBLE else View.GONE
     }
 
     private fun save() {
         val sets = rows.map(::read)
-        if (sets.isEmpty() || null in sets) {
-            Toast.makeText(this, "عمر التكرار والمسافة فكل مجموعة", Toast.LENGTH_LONG).show()
-            return
-        }
+        if (sets.isEmpty() || null in sets) return askNumbers()
         val workout = Workout(
             ui.name.text.toString().trim().ifEmpty { "حصة" }, ui.focus.text.toString().trim(), sets.filterNotNull(),
         )
@@ -142,6 +160,8 @@ class EditActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_INDEX = "index"
+        const val EXTRA_WORKOUT = "new"
+        const val EXTRA_GUESSED = "guessed"
         private const val STATE = "workout"
         private val NEW_SET = SwimSet("سباحة حرة", 4, 50, 20)
     }

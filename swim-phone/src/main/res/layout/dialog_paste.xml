@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layoutDirection="rtl"
+    android:orientation="vertical"
+    android:padding="20dp">
+    <TextView style="@style/Dim" android:text="انسخ البرنامج من Claude ولا من عند المدرب ولصقو هنا. كل تمرين فسطر، بحال: 4×50 م حرة، راحة 20 ث" />
+    <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:layout_width="match_parent" android:layout_weight="0" android:layout_marginTop="8dp" android:hint="البرنامج">
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/program" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="top|start" android:inputType="textMultiLine|textNoSuggestions" android:minLines="5" android:maxLines="9" android:textDirection="firstStrong" android:textSize="15sp" />
+    </com.google.android.material.textfield.TextInputLayout>
+</LinearLayout>

@@ -21,6 +21,8 @@
         </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
         <TextView android:id="@+id/total" style="@style/Section" />
+        <TextView android:id="@+id/note" style="@style/Dim" android:layout_marginTop="4dp" android:text="الراحة ما كانتش مكتوبة فكل التمارين، درنا ليها المعتاد. راجعها قبل ما تسجل." android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/halfHour" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="قادها على نص ساعة" android:layout_marginTop="8dp" />
         <LinearLayout android:id="@+id/sets" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
         <com.google.android.material.button.MaterialButton android:id="@+id/addSet" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="زيد مجموعة" android:textColor="@color/brand" app:backgroundTint="@color/surface" android:layout_marginTop="10dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/save" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="سجّل" android:layout_marginTop="16dp" />

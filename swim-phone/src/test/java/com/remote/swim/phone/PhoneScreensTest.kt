@@ -1,6 +1,8 @@
 package com.remote.swim.phone
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -138,9 +140,68 @@ class PhoneScreensTest {
         a.shoot("phone-history-tapped")
     }
 
-    private fun Activity.shoot(name: String) {
+    private val coach = """
+        Séance du jeudi :
+        400 m en crawl rappel technique.
+        4^50 m en battements de jambes sur le dos récup :10 s.
+        8^50 m en dos normal avec planche .
+        20 ^50 m en dos normale (objectif sortir plus haut le bras
+        4*200 m en crawl normal recup :20 secondes.
+    """.trimIndent()
+
+    private fun dialog(): AlertDialog {
         shadowOf(Looper.getMainLooper()).idle()
-        val v = window.decorView
+        return org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
+    }
+
+    @Test fun copiedProgramBecomesHalfAnHourForTheWatch() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", coach))
+        a.findViewById<View>(R.id.paste).performClick()
+        val paste = dialog()
+        assertEquals(coach, paste.findViewById<TextView>(R.id.program)!!.text.toString())
+        paste.window!!.decorView.shoot("phone-paste")
+        paste.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+
+        val edit = Robolectric.buildActivity(EditActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
+        assertEquals("المجموع: 1150 م · تقريبا 29 دقيقة", edit.findViewById<TextView>(R.id.total).text.toString())
+        assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.note).visibility)
+        edit.shoot("phone-half")
+        edit.findViewById<View>(R.id.save).performClick()
+        val saved = Store(app).plan.workouts
+        assertEquals(4, saved.size)
+        assertEquals("Séance du jeudi", saved.last().name)
+    }
+
+    @Test fun sharedProgramCanStayWholeAndBeShortenedLater() {
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, coach)
+        val a = Robolectric.buildActivity(MainActivity::class.java, share).setup().get()
+        dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        val edit = Robolectric.buildActivity(EditActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
+        val total = edit.findViewById<TextView>(R.id.total)
+        assertTrue(total.text.contains("2800 م"))
+        edit.findViewById<View>(R.id.halfHour).performClick()
+        assertTrue(total.text.contains("1150 م"))
+        assertEquals(5, edit.findViewById<ViewGroup>(R.id.sets).childCount)
+        assertEquals("nothing left to shorten", View.GONE, edit.findViewById<View>(R.id.halfHour).visibility)
+    }
+
+    @Test fun textWithoutExercisesKeepsTheDialogOpen() {
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "salut"))
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        a.findViewById<View>(R.id.paste).performClick()
+        val paste = dialog()
+        assertEquals("other copied text is left alone", "", paste.findViewById<TextView>(R.id.program)!!.text.toString())
+        paste.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(paste.isShowing)
+        assertNull(shadowOf(a).nextStartedActivity)
+    }
+
+    private fun Activity.shoot(name: String) = window.decorView.shoot(name)
+
+    private fun View.shoot(name: String) {
+        shadowOf(Looper.getMainLooper()).idle()
+        val v = this
         val bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
         v.draw(Canvas(bitmap))
         File("build/screens").mkdirs()

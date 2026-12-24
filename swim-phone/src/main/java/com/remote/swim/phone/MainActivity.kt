@@ -1,5 +1,6 @@
 package com.remote.swim.phone
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
@@ -7,6 +8,7 @@ import android.text.SpannableStringBuilder
 import android.view.View
 import android.widget.EditText
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
@@ -20,12 +22,16 @@ import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.Sync
 import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
+import com.remote.swim.core.WorkoutText
 import com.remote.swim.core.Zone
 import com.remote.swim.core.cssPace
+import com.remote.swim.core.fitTo
 import com.remote.swim.core.formatTime
 import com.remote.swim.core.parseTime
+import com.remote.swim.core.planPace
 import com.remote.swim.phone.databinding.ActivityMainBinding
 import com.remote.swim.phone.databinding.DialogCssBinding
+import com.remote.swim.phone.databinding.DialogPasteBinding
 import com.remote.swim.phone.databinding.RowCardBinding
 
 class MainActivity : AppCompatActivity() {
@@ -67,11 +73,16 @@ class MainActivity : AppCompatActivity() {
         }
         ui.cssEdit.setOnClickListener { askCss() }
         ui.addWorkout.setOnClickListener { edit(-1) }
+        ui.paste.paint(Tone.ENDURANCE)
+        ui.paste.setOnClickListener { askProgram(copiedProgram()) }
         ui.pool25.setOnClickListener { update { it.copy(pool = 25) } }
         ui.pool50.setOnClickListener { update { it.copy(pool = 50) } }
         ui.poolOther.setOnClickListener { askPool() }
         levels.forEach { (id, workouts) ->
             findViewById<View>(id).setOnClickListener { chooseLevel(workouts) }
+        }
+        if (savedInstanceState == null && intent.action == Intent.ACTION_SEND) {
+            askProgram(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
         }
     }
 
@@ -154,6 +165,40 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /** What the user copied last, but only if it is a workout. */
+    private fun copiedProgram(): String {
+        val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return ""
+        val text = if (clip.itemCount > 0) clip.getItemAt(0).coerceToText(this).toString() else ""
+        return if (WorkoutText.parse(text) != null) text else ""
+    }
+
+    private fun askProgram(text: String) {
+        val input = DialogPasteBinding.inflate(layoutInflater)
+        input.program.setText(text)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("برنامج مكتوب")
+            .setView(input.root)
+            .setPositiveButton("حولو لنص ساعة", null)
+            .setNegativeButton("خليه كامل", null)
+            .setNeutralButton("لا", null)
+            .show()
+        fun open(change: (Workout) -> Workout) {
+            // The dialog stays open with the text when nothing could be read.
+            val parsed = WorkoutText.parse(input.program.text.toString())
+                ?: return toast("ما لقيت حتى تمرين. كتبو بحال: 4×50 م حرة، راحة 20 ث")
+            dialog.dismiss()
+            startActivity(
+                Intent(this, EditActivity::class.java)
+                    .putExtra(EditActivity.EXTRA_WORKOUT, change(parsed.workout).toJson().toString())
+                    .putExtra(EditActivity.EXTRA_GUESSED, parsed.guessedRest)
+            )
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            open { it.fitTo(HALF_HOUR_SEC, planPace(store.plan.cssSec)) }
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { open { it } }
+    }
+
     private fun send() = store.sendPlan { ok ->
         toast(if (ok) "تصيفط. الساعة غادي تاخدو ملي تكون قريبة" else "ما تصيفطش. تأكد من تطبيق Galaxy Wearable")
     }
@@ -224,7 +269,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
-    private companion object {
-        const val MAX_WEEK_GOAL = 100_000
+    companion object {
+        const val HALF_HOUR_SEC = 30 * 60
+        private const val MAX_WEEK_GOAL = 100_000
     }
 }

@@ -11,6 +11,8 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
+import com.remote.swim.core.Month
+import com.remote.swim.core.MonthPlan
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.SwimSet
 import com.remote.swim.core.Workout
@@ -44,8 +46,8 @@ class WatchScreensTest {
 
     @Test fun mainScreenListsThePlan() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        // Three planned workouts, half an hour and the free swim.
-        assertEquals(5, activity.findViewById<android.view.ViewGroup>(R.id.workouts).childCount)
+        // Three planned workouts and the free swim.
+        assertEquals(4, activity.findViewById<android.view.ViewGroup>(R.id.workouts).childCount)
         activity.shoot("watch-main")
         activity.findViewById<View>(R.id.scroll).scrollTo(0, 420)
         activity.shoot("watch-main-2")
@@ -65,6 +67,38 @@ class WatchScreensTest {
         assertEquals(25, store.plan.pool)
         store.savePhonePlan("garbage")
         assertEquals(25, store.plan.pool)
+    }
+
+    @Test fun theMonthFromThePhoneIsReadyToSwim() {
+        val sessions = Month(MonthPlan.Level.MEDIUM, 0, 0, setOf(1, 2, 3)).next(emptyList())
+        Store(app).savePhonePlan(SwimPlan.DEFAULT.copy(workouts = sessions + SwimPlan.DEFAULT.workouts).toJson().toString())
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = main.findViewById<android.view.ViewGroup>(R.id.workouts)
+        assertEquals(11, list.childCount)
+        assertTrue((list.getChildAt(0) as TextView).text.startsWith("4/30 عتبة"))
+        main.findViewById<View>(R.id.scroll).scrollTo(0, 60)
+        main.shoot("watch-month")
+        list.getChildAt(0).performClick()
+        val ready = Robolectric.buildActivity(SwimActivity::class.java, shadowOf(main).nextStartedActivity).setup().get()
+        ready.shoot("watch-month-ready")
+        assertEquals("4/30 عتبة", ready.text(R.id.title))
+    }
+
+    /** After every session the phone sends the next ones by itself, also while the list is on the screen. */
+    @Test fun theListFollowsThePhoneAndATapOpensWhatItSays() {
+        fun plan(vararg names: String) =
+            SwimPlan(25, 0, names.map { Workout(it, "", listOf(SwimSet("a", 1, 100, 0))) }).toJson().toString()
+        val store = Store(app)
+        store.savePhonePlan(plan("أ", "ب"))
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val list = main.findViewById<android.view.ViewGroup>(R.id.workouts)
+        val tapped = list.getChildAt(1)
+        store.savePhonePlan(plan("ب", "ج"))
+        // The finger was already on its way when the list changed.
+        tapped.performClick()
+        val ready = Robolectric.buildActivity(SwimActivity::class.java, shadowOf(main).nextStartedActivity).setup().get()
+        assertEquals("ب", ready.text(R.id.title))
+        assertTrue((list.getChildAt(0) as TextView).text.startsWith("ب"))
     }
 
     @Test fun wholeWorkoutWithTheButton() {
@@ -287,11 +321,10 @@ class WatchScreensTest {
     }
 
     private fun startWorkout(): Pair<ActivityController<SwimActivity>, ServiceController<SwimService>> {
-        Store(app).plan = SwimPlan(25, 105, listOf(
-            Workout("عتبة", "وتيرة ثابتة", listOf(SwimSet("حرة بوتيرة صعيبة شوية", 2, 50, 20, Zone.THRESHOLD)))
-        ))
+        val workout = Workout("عتبة", "وتيرة ثابتة", listOf(SwimSet("حرة بوتيرة صعيبة شوية", 2, 50, 20, Zone.THRESHOLD)))
+        Store(app).plan = SwimPlan(25, 105, listOf(workout))
         val controller = Robolectric.buildActivity(
-            SwimActivity::class.java, Intent().putExtra(SwimActivity.EXTRA_INDEX, 0)
+            SwimActivity::class.java, Intent().putExtra(SwimActivity.EXTRA_WORKOUT, workout.toJson().toString())
         ).setup()
         controller.get().shoot("watch-ready")
         controller.get().findViewById<View>(R.id.live).performClick()

@@ -35,27 +35,25 @@ data class SwimSet(
     }
 }
 
-/**
- * A workout without sets is a free swim: it runs until the swimmer ends it.
- * [goalSec] only announces the moment, the swim goes on.
- */
-data class Workout(val name: String, val focus: String, val sets: List<SwimSet>, val goalSec: Int = 0) {
+/** A workout without sets is a free swim: it runs until the swimmer ends it. */
+data class Workout(val name: String, val focus: String, val sets: List<SwimSet>) {
     val isFree: Boolean get() = sets.isEmpty()
+
+    /** Distance as written, before it is rounded to whole lengths. */
+    val metres: Int get() = sets.sumOf { it.reps * it.distance }
 
     /** Distance really swum: every repetition is a whole number of pool lengths. */
     fun totalDistance(pool: Int): Int = sets.sumOf { it.reps * lengthsFor(it.distance, pool) * pool }
 
-    fun toJson(): JSONObject = JSONObject().put("name", name).put("focus", focus).put("goal", goalSec)
+    fun toJson(): JSONObject = JSONObject().put("name", name).put("focus", focus)
         .put("sets", JSONArray().also { a -> sets.forEach { a.put(it.toJson()) } })
 
     companion object {
         val FREE = Workout("سباحة حرة", "عوم على راحتك، اهتزاز فكل 100 م", emptyList())
-        val HALF_HOUR = Workout("30 دقيقة حرة", "وتيرة هادية وثابتة حتى تهز الساعة", emptyList(), 30 * 60)
 
         fun fromJson(o: JSONObject) = Workout(
             o.getString("name"), o.optString("focus"),
             o.getJSONArray("sets").objects().map(SwimSet::fromJson),
-            o.optInt("goal").coerceIn(0, 6 * 3600),
         )
     }
 }
@@ -116,6 +114,11 @@ data class SwimResult(
     val distance: Int get() = reps.sumOf { it.distance }
     val swimMs: Long get() = reps.sumOf { it.timeMs }
     val paceMsPer100: Long get() = if (distance > 0) swimMs * 100 / distance else 0
+
+    /** Over all lengths with known strokes. */
+    val swolf: Int?
+        get() = reps.filter { it.swolf != null }.takeIf { it.isNotEmpty() }
+            ?.let { known -> (known.sumOf { it.timeMs / 1000.0 + it.strokes } / known.sumOf { it.lengths }).toInt() }
 
     fun toJson(): JSONObject = JSONObject().put("startedAt", startedAt).put("name", name)
         .put("pool", pool).put("duration", durationMs).put("avgHr", avgHr).put("maxHr", maxHr)

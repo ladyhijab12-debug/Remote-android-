@@ -146,7 +146,6 @@ class SwimEngineTest {
             assertEquals(listOf(1000, 1200, 1000), totals(Programs.BEGINNER, pool))
             assertEquals(listOf(2200, 2600, 2300), totals(Programs.INTERMEDIATE, pool))
             assertEquals(listOf(3600, 3600, 3800), totals(Programs.ADVANCED, pool))
-            assertEquals(listOf(900, 900, 900), totals(Programs.HALF_HOUR, pool))
             assertEquals(listOf(1600, 1700, 1800), totals(Programs.SPEED, pool))
             assertEquals(listOf(1700, 2100, 2300), totals(Programs.OPEN_WATER, pool))
         }
@@ -212,20 +211,16 @@ class SwimEngineTest {
         assertEquals(-1000L, e.behindTargetMs)
     }
 
-    @Test fun freeSwimMarksHundredsAndTheTimeGoal() {
-        val e = SwimEngine(Workout.HALF_HOUR, 25, 0, 1L, 0)
+    @Test fun freeSwimMarksHundreds() {
+        val e = SwimEngine(Workout.FREE, 25, 0, 1L, 0)
         e.drainCues()
         e.onLengths(3, 90_000)
         assertEquals(emptyList<Cue>(), e.drainCues())
         e.onLengths(1, 120_000)
         assertEquals(listOf(Cue.MARK), e.drainCues())
-        e.tick(1_799_000)
-        assertEquals(emptyList<Cue>(), e.drainCues())
         e.tick(1_800_000)
-        e.tick(1_800_200)
-        assertEquals(listOf(Cue.GOAL), e.drainCues())
         assertFalse(e.isFinished)
-        assertEquals(Workout.HALF_HOUR, Workout.fromJson(JSONObject(Workout.HALF_HOUR.toJson().toString())))
+        assertEquals(Workout.FREE, Workout.fromJson(JSONObject(Workout.FREE.toJson().toString())))
     }
 
     @Test fun recordsAndWeeks() {

@@ -3,6 +3,7 @@ package com.remote.swim.phone
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,11 +17,15 @@ import android.view.WindowManager
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.remote.swim.core.Drills
+import com.remote.swim.core.MonthPlan
 import com.remote.swim.core.Programs
 import com.remote.swim.core.RepResult
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.SwimResult
+import com.remote.swim.core.SwimSet
 import com.remote.swim.core.Tone
+import com.remote.swim.core.Workout
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,7 +62,7 @@ class PhoneScreensTest {
         assertEquals("400 م", a.findViewById<TextView>(R.id.weekDistance).text.toString())
         assertTrue(a.findViewById<TextView>(R.id.weekDetail).text.contains("2600"))
         a.shoot("phone-main")
-        val rest = (a.findViewById<TextView>(R.id.detail).text as Spanned).getSpans(0, 1, ForegroundColorSpan::class.java)
+        val rest = (a.findViewById<View>(R.id.workouts).findViewById<TextView>(R.id.detail).text as Spanned).getSpans(0, 1, ForegroundColorSpan::class.java)
         assertEquals("the warm-up is easy", Tone.EASY.dot, rest.single().foregroundColor)
         val bar = a.findViewById<LinearProgressIndicator>(R.id.weekProgress)
         assertEquals(Tone.EASY.text, bar.indicatorColor.single())
@@ -154,7 +159,7 @@ class PhoneScreensTest {
         return org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
     }
 
-    @Test fun copiedProgramBecomesHalfAnHourForTheWatch() {
+    @Test fun copiedProgramStaysWholeAndGoesToTheWatch() {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", coach))
         a.findViewById<View>(R.id.paste).performClick()
@@ -164,26 +169,160 @@ class PhoneScreensTest {
         paste.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
 
         val edit = Robolectric.buildActivity(EditActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
-        assertEquals("المجموع: 1150 م · تقريبا 29 دقيقة", edit.findViewById<TextView>(R.id.total).text.toString())
+        assertEquals("المجموع: 2800 م · تقريبا 72 دقيقة", edit.findViewById<TextView>(R.id.total).text.toString())
         assertEquals(View.VISIBLE, edit.findViewById<View>(R.id.note).visibility)
-        edit.shoot("phone-half")
-        edit.findViewById<View>(R.id.save).performClick()
-        val saved = Store(app).plan.workouts
-        assertEquals(4, saved.size)
-        assertEquals("Séance du jeudi", saved.last().name)
+        edit.shoot("phone-program")
+        edit.findViewById<View>(R.id.saveSend).performClick()
+        assertTrue(edit.isFinishing)
+        val sent = Store(app).watchPlan().workouts
+        assertEquals(4, sent.size)
+        assertEquals("Séance du jeudi", sent.last().name)
+        assertEquals(2800, sent.last().metres)
     }
 
-    @Test fun sharedProgramCanStayWholeAndBeShortenedLater() {
+    @Test fun theSameProgramAgainAsksBeforeItTakesThePlaceOfTheOldOne() {
+        val short = Workout("Séance du jeudi", "", listOf(SwimSet("crawl", 1, 200, 0)))
+        Store(app).plan = SwimPlan.DEFAULT.copy(workouts = SwimPlan.DEFAULT.workouts + short)
         val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, coach)
-        val a = Robolectric.buildActivity(MainActivity::class.java, share).setup().get()
+        fun import(answer: Int) {
+            val a = Robolectric.buildActivity(MainActivity::class.java, share).setup().get()
+            dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            val edit = Robolectric.buildActivity(EditActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
+            edit.findViewById<View>(R.id.save).performClick()
+            assertFalse(edit.isFinishing)
+            dialog().getButton(answer).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(edit.isFinishing)
+        }
+        import(AlertDialog.BUTTON_POSITIVE)
+        assertEquals(listOf(2800), Store(app).plan.workouts.drop(3).map { it.metres })
+        import(AlertDialog.BUTTON_NEGATIVE)
+        assertEquals(listOf(2800, 2800), Store(app).plan.workouts.drop(3).map { it.metres })
+    }
+
+    @Test fun halfHourWorkoutsOfOldVersionsAreGone() {
+        fun old(metres: Int) = Workout("2. تحمل 30 د", "", listOf(SwimSet("x", 1, metres, 0)))
+        fun upgraded(workouts: List<Workout>): List<Workout> {
+            app.getSharedPreferences("swim", Context.MODE_PRIVATE).edit().clear()
+                .putString("plan", SwimPlan(25, 0, workouts).toJson().toString()).commit()
+            return Store(app).plan.workouts
+        }
+        val mine = Workout("ديالي", "", listOf(SwimSet("x", 2, 100, 0)))
+        assertEquals(listOf(mine, old(1500)), upgraded(listOf(old(900), mine, old(1500))))
+        assertEquals(SwimPlan.DEFAULT.workouts, upgraded(listOf(old(900))))
+        Store(app).plan = SwimPlan(25, 0, listOf(old(900)))
+        assertEquals("only once", listOf(old(900)), Store(app).plan.workouts)
+    }
+
+    private fun swim(session: Workout, at: Long = System.currentTimeMillis(), pool: Int = 25, seconds: (SwimSet) -> Int = { it.distance * 6 / 5 }) {
+        val result = SwimResult(at, session.name, pool, 1_800_000, 130, 150, session.sets.flatMap { s ->
+            List(s.reps) { RepResult(s.label, s.distance, s.distance / pool, seconds(s) * 1000L, s.distance * 4 / 5, 0) }
+        })
+        File(app.filesDir, "sessions").apply { mkdirs() }.resolve("${result.id}.json").writeText(result.toJson().toString())
+    }
+
+    private fun numbers() = Store(app).watchPlan().workouts.mapNotNull { MonthPlan.number(it.name) }
+
+    @Test fun theMonthRunsFromTheStartToTheNextOne() {
+        val a = Robolectric.buildActivity(MonthActivity::class.java).setup().get()
+        a.shoot("phone-month-preview")
+        assertEquals("nothing goes to the watch before the start", emptyList<Int>(), numbers())
+        a.findViewById<View>(R.id.strong).performClick()
+        assertNull(Store(app).month)
+        a.findViewById<View>(R.id.start).performClick()
+        assertEquals(MonthPlan.Level.STRONG, Store(app).month!!.level)
+        assertEquals((1..7).toList(), numbers())
+        assertEquals("the own workouts stay", 10, Store(app).watchPlan().workouts.size)
+
+        a.findViewById<View>(R.id.medium).performClick()
+        val month = Store(app).month!!
+        swim(month.sessions[0])
+        swim(month.sessions[1], at = System.currentTimeMillis() + 1)
+        assertEquals((3..9).toList(), numbers())
+
+        // The third one without the watch.
+        val sessions = a.findViewById<ViewGroup>(R.id.sessions)
+        fun row(n: Int) = (0 until sessions.childCount).map(sessions::getChildAt).filter { it.findViewById<View>(R.id.mark) != null }[n - 1]
+        row(3).performClick()
         dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-        val edit = Robolectric.buildActivity(EditActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
-        val total = edit.findViewById<TextView>(R.id.total)
-        assertTrue(total.text.contains("2800 م"))
-        edit.findViewById<View>(R.id.halfHour).performClick()
-        assertTrue(total.text.contains("1150 م"))
-        assertEquals(5, edit.findViewById<ViewGroup>(R.id.sets).childCount)
-        assertEquals("nothing left to shorten", View.GONE, edit.findViewById<View>(R.id.halfHour).visibility)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals((4..10).toList(), numbers())
+        assertEquals("درتي 3 من 30", a.findViewById<TextView>(R.id.progressText).text.toString())
+        a.shoot("phone-month")
+        row(5).performClick()
+        dialog().window!!.decorView.shoot("phone-month-session")
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().shoot("phone-main-month")
+
+        Store(app).month = month.copy(marked = (1..29).toSet())
+        swim(month.sessions[29], at = System.currentTimeMillis() + 2) { if (it.reps > 1) 60 else if (it.distance == 400) 480 else 225 }
+        val end = Robolectric.buildActivity(MonthActivity::class.java).setup().get()
+        end.shoot("phone-month-end")
+        assertEquals(emptyList<Int>(), numbers())
+        end.findViewById<View>(R.id.usePace).performClick()
+        assertEquals(128, Store(app).plan.cssSec)
+        end.findViewById<View>(R.id.start).performClick()
+        val second = Store(app).month!!
+        assertEquals("a fresh start", emptySet<Int>(), second.done(emptyList()))
+        assertNotEquals("with new sessions", month.sessions[0].sets, second.sessions[0].sets)
+    }
+
+    @Test fun stoppingTheMonthTakesItOffTheWatch() {
+        Store(app).startMonth(MonthPlan.Level.LIGHT)
+        val a = Robolectric.buildActivity(MonthActivity::class.java).setup().get()
+        a.findViewById<View>(R.id.stop).performClick()
+        dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(Store(app).month)
+        assertEquals(3, Store(app).watchPlan().workouts.size)
+        assertEquals(View.GONE, a.findViewById<View>(R.id.running).visibility)
+    }
+
+    @Test fun renewingTheWatchKeepsItsPool() {
+        val store = Store(app)
+        store.startMonth(MonthPlan.Level.LIGHT)
+        fun last(at: Long) = SwimResult(at, "x", 50, 1, 0, 0, emptyList())
+        store.renewWatch(last(System.currentTimeMillis()))
+        assertEquals("chosen on the watch", 50, store.plan.pool)
+        store.plan = store.plan.copy(pool = 25)
+        store.renewWatch(last(System.currentTimeMillis() - 60_000))
+        assertEquals("chosen here after that swim", 25, store.plan.pool)
+    }
+
+    @Test fun aDrillGoesIntoAWorkout() {
+        val a = Robolectric.buildActivity(DrillsActivity::class.java).setup().get()
+        a.shoot("phone-drills")
+        a.findViewById<View>(R.id.add).performClick()
+        val choice = dialog().listView
+        assertEquals("the own workouts and a new one", 4, choice.adapter.count)
+        choice.performItemClick(null, 1, 1)
+        val drill = Drills.GROUPS.first().second.first()
+        assertEquals(drill.set, Store(app).plan.workouts[1].sets[1])
+        a.findViewById<View>(R.id.add).performClick()
+        dialog().listView.performItemClick(null, 3, 3)
+        val new = Robolectric.buildActivity(EditActivity::class.java, shadowOf(a).nextStartedActivity).setup().get()
+        new.findViewById<View>(R.id.save).performClick()
+        assertEquals(drill.set, Store(app).plan.workouts.last().sets[1])
+    }
+
+    @Test fun progressOverSeveralSessions() {
+        val day = 24 * 3600_000L
+        val now = System.currentTimeMillis()
+        val session = MonthPlan.sessions(MonthPlan.Level.MEDIUM).first { it.name.endsWith(" تحمل") }
+        val pace = listOf(150, 146, 148, 142, 144, 140, 136, 138, 134)
+        pace.forEachIndexed { i, p -> swim(session.copy(name = "${i + 1}/30 تحمل"), now - (pace.size - i) * 4 * day) { it.distance * p / 100 } }
+        val a = Robolectric.buildActivity(HistoryActivity::class.java).setup().get()
+        a.shoot("phone-progress")
+        val chart = a.findViewById<TrendChartView>(R.id.trend)
+        assertTrue(chart.contentDescription.endsWith("2:14"))
+        a.findViewById<View>(R.id.swolf).performClick()
+        assertFalse(chart.contentDescription.contains(":14"))
+        chart.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, chart.width - 50 * a.resources.displayMetrics.density, 50f, 0))
+        assertEquals(0, chart.selected)
+        a.shoot("phone-progress-swolf")
+        a.findViewById<ViewGroup>(R.id.list).getChildAt(0).performClick()
+        val detail = dialog()
+        detail.window!!.decorView.shoot("phone-detail")
+        assertTrue(detail.findViewById<TextView>(android.R.id.message)!!.text.contains("أسرع بـ 4 ث لكل 100 م"))
     }
 
     @Test fun textWithoutExercisesKeepsTheDialogOpen() {

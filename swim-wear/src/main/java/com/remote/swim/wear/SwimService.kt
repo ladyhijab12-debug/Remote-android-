@@ -190,7 +190,6 @@ class SwimService : Service() {
             Cue.GET_READY -> longArrayOf(0, 120)
             Cue.FINISHED -> longArrayOf(0, 400, 200, 400, 200, 800)
             Cue.MARK -> longArrayOf(0, 200, 120, 200)
-            Cue.GOAL -> longArrayOf(0, 800, 200, 800)
         }
         getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(pattern, -1))
     }

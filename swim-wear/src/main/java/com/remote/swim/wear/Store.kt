@@ -1,6 +1,7 @@
 package com.remote.swim.wear
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -34,15 +35,21 @@ class Store(context: Context) {
         prefs.edit().putBoolean(FROM_PHONE, true).putString(LAST_PHONE_JSON, json).apply()
     }
 
+    /** The [listener] is held weakly, so the caller keeps it. */
+    fun listen(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    fun unlisten(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+
     /** Catches a plan that was sent while this app was not installed yet. */
-    fun fetchPlan(onDone: () -> Unit) {
+    fun fetchPlan() {
         Wearable.getDataClient(app).getDataItems(Uri.parse("wear://*" + Sync.PLAN_PATH))
             .addOnSuccessListener { items ->
                 items.forEach { item ->
                     DataMapItem.fromDataItem(item).dataMap.getString(Sync.KEY_JSON)?.let(::savePhonePlan)
                 }
                 items.release()
-                onDone()
             }
     }
 

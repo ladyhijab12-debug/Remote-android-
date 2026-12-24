@@ -40,7 +40,6 @@ enum class Tone(vararg colors: Long) {
 
         /** A workout has the colour of its hardest part; endurance only counts when it is a good share. */
         fun of(workout: Workout): Tone {
-            if (workout.goalSec > 0) return ENDURANCE
             val hardest = workout.sets.maxOfOrNull { it.zone } ?: Zone.EASY
             val share = workout.sets.filter { it.zone == hardest }.sumOf { it.reps * it.distance }
             val total = workout.sets.sumOf { it.reps * it.distance }

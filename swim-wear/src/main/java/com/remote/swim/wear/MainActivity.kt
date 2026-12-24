@@ -3,6 +3,7 @@ package com.remote.swim.wear
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.LinearGradient
 import android.graphics.Shader
@@ -27,6 +28,9 @@ class MainActivity : Activity() {
     private lateinit var ui: ActivityMainBinding
     private lateinit var store: Store
 
+    /** The phone may send another plan while the list is on the screen. */
+    private val storeChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> render() }
+
     private val screenMayRest = Runnable { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,15 +43,11 @@ class MainActivity : Activity() {
         ui.pool.setOnClickListener {
             val plan = store.plan
             store.plan = plan.copy(pool = if (plan.pool == 25) 50 else 25)
-            render()
         }
         ui.title.paint.shader =
             LinearGradient(0f, 0f, ui.title.paint.measureText(ui.title.text.toString()), 0f, Tone.TITLE, null, Shader.TileMode.CLAMP)
         ui.pool.setTextColor(Tone.EASY.text)
-        ui.lock.setOnClickListener {
-            store.swimLock = !store.swimLock
-            render()
-        }
+        ui.lock.setOnClickListener { store.swimLock = !store.swimLock }
         askPermissions()
     }
 
@@ -63,7 +63,8 @@ class MainActivity : Activity() {
             return
         }
         render()
-        store.fetchPlan { if (!isDestroyed) render() }
+        store.listen(storeChanged)
+        store.fetchPlan()
         ui.scroll.requestFocus()
         // Long enough to choose a workout with wet hands, short enough for the battery.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -73,15 +74,15 @@ class MainActivity : Activity() {
     override fun onPause() {
         ui.root.removeCallbacks(screenMayRest)
         screenMayRest.run()
+        store.unlisten(storeChanged)
         super.onPause()
     }
 
     private fun render() {
         val plan = store.plan
         ui.workouts.removeAllViews()
-        plan.workouts.forEachIndexed { i, w -> addButton(w, "${w.totalDistance(plan.pool)} م", i) }
-        addButton(Workout.HALF_HOUR, "بالوقت", SwimActivity.HALF_HOUR)
-        addButton(Workout.FREE, "بلا حدود", SwimActivity.FREE)
+        plan.workouts.forEach { addButton(it, "${it.totalDistance(plan.pool)} م") }
+        addButton(Workout.FREE, "بلا حدود")
         ui.pool.text = "المسبح: ${plan.pool} م"
         ui.lock.text = if (store.swimLock) "قفل السباحة: شاعل" else "قفل السباحة: طافي"
         ui.lock.setTextColor(getColor(if (store.swimLock) R.color.ahead else R.color.text_dim))
@@ -93,7 +94,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun addButton(workout: Workout, detail: String, index: Int) {
+    private fun addButton(workout: Workout, detail: String) {
         val button = TextView(ContextThemeWrapper(this, R.style.WatchButton), null, 0, R.style.WatchButton)
         button.text = SpannableStringBuilder()
             .append(workout.name, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -101,7 +102,7 @@ class MainActivity : Activity() {
         button.background = Tone.of(workout).button(this)
         button.setTextColor(Tone.INK)
         button.setOnClickListener {
-            startActivity(Intent(this, SwimActivity::class.java).putExtra(SwimActivity.EXTRA_INDEX, index))
+            startActivity(Intent(this, SwimActivity::class.java).putExtra(SwimActivity.EXTRA_WORKOUT, workout.toJson().toString()))
         }
         val params = LinearLayout.LayoutParams(MarginLayoutParams.MATCH_PARENT, MarginLayoutParams.WRAP_CONTENT)
         params.topMargin = (6 * resources.displayMetrics.density).toInt()

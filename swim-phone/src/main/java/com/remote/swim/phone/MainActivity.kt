@@ -14,21 +14,22 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.Wearable
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.remote.swim.core.Drills
 import com.remote.swim.core.MAX_POOL
 import com.remote.swim.core.MIN_POOL
+import com.remote.swim.core.MonthPlan
 import com.remote.swim.core.Programs
 import com.remote.swim.core.Stats
 import com.remote.swim.core.SwimPlan
+import com.remote.swim.core.SwimResult
 import com.remote.swim.core.Sync
 import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
 import com.remote.swim.core.WorkoutText
 import com.remote.swim.core.Zone
 import com.remote.swim.core.cssPace
-import com.remote.swim.core.fitTo
 import com.remote.swim.core.formatTime
 import com.remote.swim.core.parseTime
-import com.remote.swim.core.planPace
 import com.remote.swim.phone.databinding.ActivityMainBinding
 import com.remote.swim.phone.databinding.DialogCssBinding
 import com.remote.swim.phone.databinding.DialogPasteBinding
@@ -46,7 +47,6 @@ class MainActivity : AppCompatActivity() {
             R.id.beginner to Programs.BEGINNER,
             R.id.intermediate to Programs.INTERMEDIATE,
             R.id.advanced to Programs.ADVANCED,
-            R.id.halfHour to Programs.HALF_HOUR,
             R.id.speed to Programs.SPEED,
             R.id.openWater to Programs.OPEN_WATER,
         )
@@ -63,9 +63,15 @@ class MainActivity : AppCompatActivity() {
         ui.zones.text = SpannableStringBuilder().apply {
             Zone.entries.forEach { dot(it).append("${it.title}     ") }
         }
-        ui.send.setOnClickListener { send() }
+        ui.send.setOnClickListener { sendToWatch(store) }
         ui.history.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         ui.goalEdit.setOnClickListener { askGoal() }
+        ui.month.root.setOnClickListener { startActivity(Intent(this, MonthActivity::class.java)) }
+        ui.drills.root.setOnClickListener { startActivity(Intent(this, DrillsActivity::class.java)) }
+        ui.drills.title.text = "تمارين التقنية"
+        ui.drills.subtitle.text = "تمرين لكل مشكلة"
+        ui.drills.detail.text = Drills.GROUPS.joinToString(" · ") { it.first }
+        ui.drills.paintTop(Tone.EASY)
         ui.screenOn.isChecked = store.keepScreenOn
         ui.screenOn.setOnCheckedChangeListener { _, on ->
             store.keepScreenOn = on
@@ -178,29 +184,20 @@ class MainActivity : AppCompatActivity() {
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("برنامج مكتوب")
             .setView(input.root)
-            .setPositiveButton("حولو لنص ساعة", null)
-            .setNegativeButton("خليه كامل", null)
-            .setNeutralButton("لا", null)
+            .setPositiveButton("كمّل", null)
+            .setNegativeButton("لا", null)
             .show()
-        fun open(change: (Workout) -> Workout) {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             // The dialog stays open with the text when nothing could be read.
             val parsed = WorkoutText.parse(input.program.text.toString())
-                ?: return toast("ما لقيت حتى تمرين. كتبو بحال: 4×50 م حرة، راحة 20 ث")
+                ?: return@setOnClickListener toast("ما لقيت حتى تمرين. كتبو بحال: 4×50 م حرة، راحة 20 ث")
             dialog.dismiss()
             startActivity(
                 Intent(this, EditActivity::class.java)
-                    .putExtra(EditActivity.EXTRA_WORKOUT, change(parsed.workout).toJson().toString())
+                    .putExtra(EditActivity.EXTRA_WORKOUT, parsed.workout.toJson().toString())
                     .putExtra(EditActivity.EXTRA_GUESSED, parsed.guessedRest)
             )
         }
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            open { it.fitTo(HALF_HOUR_SEC, planPace(store.plan.cssSec)) }
-        }
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { open { it } }
-    }
-
-    private fun send() = store.sendPlan { ok ->
-        toast(if (ok) "تصيفط. الساعة غادي تاخدو ملي تكون قريبة" else "ما تصيفطش. تأكد من تطبيق Galaxy Wearable")
     }
 
     private fun checkWatch() {
@@ -231,25 +228,40 @@ class MainActivity : AppCompatActivity() {
             val card = RowCardBinding.inflate(layoutInflater, ui.workouts, true)
             card.title.text = "${w.name} · ${w.totalDistance(plan.pool)} م"
             card.subtitle.text = w.focus
-            card.top.background = Tone.of(w).cardTop(resources.displayMetrics.density)
-            card.title.setTextColor(Tone.INK)
-            card.subtitle.setTextColor(Tone.INK)
-            card.detail.setPadding(card.detail.paddingLeft, card.top.paddingTop, card.detail.paddingRight, card.detail.paddingBottom)
-            card.detail.text = SpannableStringBuilder().apply {
-                w.sets.forEachIndexed { n, s ->
-                    if (n > 0) append("\n")
-                    dot(s.zone).append("${s.reps} × ${s.distance}م ${s.label}")
-                    if (s.zone != Zone.EASY) append(" · ${s.zone.title}")
-                    if (s.restSec > 0) append(" · ").colored("راحة ${s.restSec}ث", Tone.REST.text)
-                }
-            }
+            card.paintTop(Tone.of(w))
+            card.detail.text = w.describe()
             card.root.setOnClickListener { edit(i) }
         }
         renderWeek()
     }
 
+    private fun RowCardBinding.paintTop(tone: Tone) {
+        top.background = tone.cardTop(resources.displayMetrics.density)
+        title.setTextColor(Tone.INK)
+        subtitle.setTextColor(Tone.INK)
+        detail.setPadding(detail.paddingLeft, top.paddingTop, detail.paddingRight, detail.paddingBottom)
+    }
+
+    private fun renderMonth(results: List<SwimResult>) {
+        val month = store.month
+        val next = month?.next(results)?.firstOrNull()
+        ui.month.paintTop(Tone.ENDURANCE)
+        ui.month.title.text = "برنامج الشهر · " +
+            if (month == null) "${MonthPlan.SIZE} حصة" else "درتي ${month.done(results).size} من ${MonthPlan.SIZE}"
+        ui.month.subtitle.text = when {
+            month == null -> "بين التحمل والهوائي، متوازن وكل حصة جديدة"
+            next == null -> "كملتي الشهر. تبارك الله"
+            else -> "الجاية: ${next.name} · ${next.totalDistance(store.plan.pool)} م"
+        }
+        ui.month.detail.text = next?.describe() ?: if (month == null) "ورك باش تختار المستوى وتبدا" else "ورك باش تبدا شهر جديد"
+    }
+
+    /** The parts of the screen that a new result changes. */
     private fun renderWeek() {
-        val done = Stats.weeks(store.results(), System.currentTimeMillis(), 1).single()
+        val results = store.results()
+        val now = System.currentTimeMillis()
+        renderMonth(results)
+        val done = Stats.weeks(results, now, 1).single()
         val goal = store.weekGoal
         ui.weekDistance.text = "$done م"
         ui.weekDetail.text = when {
@@ -257,6 +269,8 @@ class MainActivity : AppCompatActivity() {
             done >= goal -> "وصلتي لهدف الأسبوع ($goal م). تبارك الله"
             else -> "باقي ${goal - done} م لهدف الأسبوع ($goal م)"
         }
+        val streak = Stats.streak(results, now)
+        if (streak > 1) ui.weekDetail.append("\n${weeks(streak)} متتابعة فالسباحة")
         ui.weekProgress.visibility = if (goal > 0) View.VISIBLE else View.GONE
         ui.weekProgress.max = goal.coerceAtLeast(1)
         ui.weekProgress.progress = done.coerceAtMost(goal)
@@ -269,8 +283,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
-    companion object {
-        const val HALF_HOUR_SEC = 30 * 60
-        private const val MAX_WEEK_GOAL = 100_000
+    private companion object {
+        const val MAX_WEEK_GOAL = 100_000
     }
 }

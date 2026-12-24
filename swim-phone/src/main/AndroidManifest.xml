@@ -22,6 +22,8 @@
         </activity>
         <activity android:name=".EditActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".HistoryActivity" android:exported="false" />
+        <activity android:name=".MonthActivity" android:exported="false" />
+        <activity android:name=".DrillsActivity" android:exported="false" />
 
         <service android:name=".ResultListenerService" android:exported="true">
             <intent-filter>

@@ -16,8 +16,23 @@
             <LinearLayout style="@style/Card">
                 <com.remote.swim.phone.WeekChartView android:id="@+id/weeks" android:layout_width="match_parent" android:layout_height="190dp" />
             </LinearLayout>
+            <LinearLayout android:id="@+id/trendPart" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/Section" android:text="التقدم ديالي" />
+                <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/measure" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" app:singleSelection="true" app:selectionRequired="true" app:checkedButton="@id/pace">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/pace" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="الوتيرة" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/swolf" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="SWOLF" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+                <LinearLayout style="@style/Card">
+                    <com.remote.swim.phone.TrendChartView android:id="@+id/trend" android:layout_width="match_parent" android:layout_height="180dp" />
+                    <TextView android:id="@+id/trendDetail" style="@style/Dim" android:layout_marginTop="8dp" />
+                </LinearLayout>
+            </LinearLayout>
             <TextView android:id="@+id/recordsTitle" style="@style/Section" android:text="أحسن أوقاتي" />
             <TextView android:id="@+id/records" style="@style/Card" android:textColor="@color/text" android:textSize="16sp" android:lineSpacingExtra="4dp" />
+            <TextView style="@style/Section" android:text="الإنجازات" />
+            <HorizontalScrollView style="@style/Card" android:padding="6dp" android:scrollbars="none">
+                <LinearLayout android:id="@+id/badges" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+            </HorizontalScrollView>
             <TextView style="@style/Section" android:text="الحصص" />
         </LinearLayout>
         <LinearLayout android:id="@+id/list" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />

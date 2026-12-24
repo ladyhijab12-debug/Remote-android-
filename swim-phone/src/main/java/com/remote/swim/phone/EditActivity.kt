@@ -13,7 +13,6 @@ import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
 import com.remote.swim.core.Zone
 import com.remote.swim.core.estimateSec
-import com.remote.swim.core.fitTo
 import com.remote.swim.core.planPace
 import com.remote.swim.phone.databinding.ActivityEditBinding
 import com.remote.swim.phone.databinding.RowSetBinding
@@ -34,7 +33,7 @@ class EditActivity : AppCompatActivity() {
         store = Store(this)
         applyScreenOn(store)
         ui.title.paintTitle()
-        ui.save.paint(Tone.EASY)
+        ui.saveSend.paint(Tone.EASY)
 
         val workout = (savedInstanceState?.getString(STATE) ?: intent.getStringExtra(EXTRA_WORKOUT))
             ?.let { Workout.fromJson(org.json.JSONObject(it)) }
@@ -46,13 +45,12 @@ class EditActivity : AppCompatActivity() {
         updateTotal()
         if (intent.getBooleanExtra(EXTRA_GUESSED, false)) ui.note.visibility = View.VISIBLE
 
-        ui.halfHour.paint(Tone.ENDURANCE)
-        ui.halfHour.setOnClickListener { fitHalfHour() }
         ui.addSet.setOnClickListener {
             addRow(NEW_SET)
             updateTotal()
         }
-        ui.save.setOnClickListener { save() }
+        ui.saveSend.setOnClickListener { save(send = true) }
+        ui.save.setOnClickListener { save(send = false) }
         ui.delete.setOnClickListener { confirmDelete() }
         ui.delete.visibility = if (index >= 0) View.VISIBLE else View.GONE
     }
@@ -105,18 +103,6 @@ class EditActivity : AppCompatActivity() {
         paint(Tone.of(zone))
     }
 
-    private fun fitHalfHour() {
-        val sets = rows.map(::read)
-        if (sets.isEmpty() || null in sets) return askNumbers()
-        val half = Workout("", "", sets.filterNotNull()).fitTo(MainActivity.HALF_HOUR_SEC, planPace(store.plan.cssSec))
-        rows.clear()
-        ui.sets.removeAllViews()
-        half.sets.forEach(::addRow)
-        updateTotal()
-    }
-
-    private fun askNumbers() = Toast.makeText(this, "عمر التكرار والمسافة فكل مجموعة", Toast.LENGTH_LONG).show()
-
     /** Null when a number is missing or out of range. */
     private fun read(row: Row): SwimSet? {
         val reps = row.ui.reps.text.toString().toIntOrNull()?.takeIf { it in 1..100 } ?: return null
@@ -129,22 +115,34 @@ class EditActivity : AppCompatActivity() {
         val workout = Workout("", "", rows.mapNotNull(::read))
         val seconds = workout.estimateSec(planPace(store.plan.cssSec))
         ui.total.text = "المجموع: ${workout.totalDistance(store.plan.pool)} م · تقريبا ${(seconds + 30) / 60} دقيقة"
-        ui.halfHour.visibility = if (seconds > MainActivity.HALF_HOUR_SEC) View.VISIBLE else View.GONE
     }
 
-    private fun save() {
+    private fun save(send: Boolean) {
         val sets = rows.map(::read)
-        if (sets.isEmpty() || null in sets) return askNumbers()
+        if (sets.isEmpty() || null in sets) return toast("عمر التكرار والمسافة فكل مجموعة")
         val workout = Workout(
             ui.name.text.toString().trim().ifEmpty { "حصة" }, ui.focus.text.toString().trim(), sets.filterNotNull(),
         )
+        // A program that comes in again may be a corrected one.
+        val old = if (index < 0 && intent.hasExtra(EXTRA_WORKOUT)) store.plan.workouts.indexOfFirst { it.name == workout.name } else -1
+        if (old < 0) return put(workout, index, send)
+        MaterialAlertDialogBuilder(this)
+            .setMessage("كاينة ديجا حصة سميتها «${workout.name}». نبدلوها بهادي؟")
+            .setPositiveButton("بدّلها") { _, _ -> put(workout, old, send) }
+            .setNegativeButton("خلي الجوج") { _, _ -> put(workout, -1, send) }
+            .show()
+    }
+
+    private fun put(workout: Workout, at: Int, send: Boolean) {
         val plan = store.plan
         val workouts = plan.workouts.toMutableList()
-        if (index in workouts.indices) workouts[index] = workout else workouts += workout
+        if (at in workouts.indices) workouts[at] = workout else workouts += workout
         store.plan = plan.copy(workouts = workouts)
-        Toast.makeText(this, "تسجلات. ما تنساش تصيفطها للساعة", Toast.LENGTH_LONG).show()
+        if (send) sendToWatch(store) else toast("تسجلات. ما تنساش تصيفطها للساعة")
         finish()
     }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun confirmDelete() {
         MaterialAlertDialogBuilder(this)

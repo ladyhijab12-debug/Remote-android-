@@ -35,15 +35,6 @@ class WorkoutTextTest {
         assertEquals(2800, workout.totalDistance(25))
     }
 
-    @Test fun halfAnHourKeepsEverySetInOrder() {
-        val whole = WorkoutText.parse(coach)!!.workout
-        val half = whole.fitTo(30 * 60, planPace(0))
-        assertEquals(whole.sets.map { it.label }, half.sets.map { it.label })
-        assertEquals(listOf(1 to 200, 2 to 50, 3 to 50, 6 to 50, 2 to 200), half.sets.map { it.reps to it.distance })
-        assertTrue("${half.estimateSec(135)}", half.estimateSec(135) in 27 * 60..30 * 60)
-        assertSame("short enough already", half, half.fitTo(30 * 60, 135))
-    }
-
     @Test fun readsArabicAsClaudeWritesIt() {
         val (workout, guessed) = WorkoutText.parse("""
             **الحصة 1** — [تحمل] — المجموع: 1200 م — المدة: ~30 دق

@@ -12,12 +12,15 @@
         <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="@string/app_name" />
         <TextView android:id="@+id/watchStatus" style="@style/Dim" android:layout_marginTop="4dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/send" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="صيفط البرنامج للساعة" android:layout_marginTop="10dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/paste" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="لصق برنامج مكتوب" android:layout_marginTop="8dp" />
         <LinearLayout android:id="@+id/history" style="@style/Card" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground">
             <TextView android:id="@+id/weekDistance" style="@style/Title" android:textColor="@color/distance" android:textSize="32sp" />
             <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/weekProgress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" app:trackColor="@color/track" app:trackThickness="10dp" app:trackCornerRadius="5dp" app:trackStopIndicatorSize="0dp" />
             <TextView android:id="@+id/weekDetail" style="@style/Dim" />
         </LinearLayout>
         <com.google.android.material.button.MaterialButton android:id="@+id/goalEdit" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <include android:id="@+id/month" layout="@layout/row_card" />
+        <include android:id="@+id/drills" layout="@layout/row_card" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/screenOn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الشاشة تبقى شاعلة فهاد التطبيق" android:textColor="@color/text" android:textSize="15sp" />
         <TextView style="@style/Section" android:text="المسبح" />
         <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/poolGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" app:singleSelection="true" app:selectionRequired="true">
@@ -30,7 +33,6 @@
             <com.google.android.material.chip.Chip android:id="@+id/beginner" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="مبتدئ" />
             <com.google.android.material.chip.Chip android:id="@+id/intermediate" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متوسط" />
             <com.google.android.material.chip.Chip android:id="@+id/advanced" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="متقدم" />
-            <com.google.android.material.chip.Chip android:id="@+id/halfHour" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="نص ساعة" />
             <com.google.android.material.chip.Chip android:id="@+id/speed" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="سرعة" />
             <com.google.android.material.chip.Chip android:id="@+id/openWater" style="@style/Widget.Material3.Chip.Filter" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ماء مفتوح" />
         </com.google.android.material.chip.ChipGroup>
@@ -40,7 +42,6 @@
         <TextView style="@style/Section" android:text="الحصص ديالي" />
         <TextView android:id="@+id/zones" style="@style/Dim" android:layout_marginTop="4dp" />
         <LinearLayout android:id="@+id/workouts" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/paste" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="لصق برنامج مكتوب" android:layout_marginTop="14dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/addWorkout" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="زيد حصة جديدة" android:textColor="@color/brand" app:backgroundTint="@color/surface" android:layout_marginTop="10dp" />
 
     </LinearLayout>

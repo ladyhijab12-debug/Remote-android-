@@ -6,9 +6,6 @@ enum class Cue {
 
     /** Another 100 m of a free swim. */
     MARK,
-
-    /** The time goal of a free swim is reached. */
-    GOAL,
 }
 
 sealed interface Step {
@@ -34,7 +31,7 @@ sealed interface Step {
  */
 class SwimEngine(
     private val workout: Workout,
-    private val pool: Int,
+    val pool: Int,
     cssSec: Int,
     private val startedAtWallClock: Long,
     startMs: Long,
@@ -56,7 +53,6 @@ class SwimEngine(
     private var hrCount = 0
     private var hrMax = 0
     private var lastLengthAt = 0L
-    private var goalReached = false
 
     /** When the sensor, not the button, ended the last repetition. */
     private var sensorEndedAt: Long? = null
@@ -91,8 +87,6 @@ class SwimEngine(
     val nextSwim: Step.Swim? get() = steps.drop(index + 1).firstOrNull { it is Step.Swim } as Step.Swim?
     val isCountdown: Boolean get() = index == 0 && step is Step.Rest
 
-    val goalMs: Long get() = workout.goalSec * 1000L
-
     /** The repetition swum last, for the rest screen. */
     val lastRep: RepResult? get() = records.lastOrNull { it.lengths > 0 }?.toResult()
 
@@ -121,10 +115,6 @@ class SwimEngine(
     /** Moves out of a rest whose time is over. Call it a few times per second. */
     fun tick(now: Long) {
         if (isPaused || isFinished) return
-        if (workout.goalSec > 0 && !goalReached && !isCountdown && now - sessionStart >= workout.goalSec * 1000L) {
-            goalReached = true
-            cues += Cue.GOAL
-        }
         val rest = step as? Step.Rest ?: return
         if (rest.durationMs == 0L) return
         val left = rest.durationMs - (now - stepStart)

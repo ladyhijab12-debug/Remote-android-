@@ -81,28 +81,6 @@ object Programs {
         )),
     )
 
-    /** About half an hour each, rests included. */
-    val HALF_HOUR = listOf(
-        Workout("1. تقنية 30 د", "مد اليد للقدام قبل ما تسحب", listOf(
-            SwimSet("إحماء ساهل", 1, 200, 30),
-            SwimSet("Catch-up: يد تلمس يد", 4, 50, 20),
-            SwimSet("حرة هادية", 8, 50, 20, ENDURANCE),
-            SwimSet("تهدئة", 1, 100, 0),
-        )),
-        Workout("2. تحمل 30 د", "نفس مرتاح ووقت ثابت", listOf(
-            SwimSet("إحماء ساهل", 1, 200, 30),
-            SwimSet("6 ركلات وبدّل الجنب", 2, 50, 20),
-            SwimSet("حرة ثابتة", 5, 100, 20, ENDURANCE),
-            SwimSet("تهدئة", 1, 100, 0),
-        )),
-        Workout("3. وتيرة 30 د", "التكرار الأخير بوقت الأول", listOf(
-            SwimSet("إحماء ساهل", 1, 200, 30),
-            SwimSet("تصاعدي", 4, 50, 20),
-            SwimSet("حرة بوتيرة CSS", 8, 50, 20, THRESHOLD),
-            SwimSet("تهدئة", 1, 100, 0),
-        )),
-    )
-
     val SPEED = listOf(
         Workout("1. سرعة قصيرة", "ضربات طويلة حتى فالسرعة", listOf(
             SwimSet("إحماء تصاعدي", 1, 400, 30),

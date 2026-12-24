@@ -6,19 +6,24 @@ import android.text.SpannableStringBuilder
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.remote.swim.core.MonthPlan
 import com.remote.swim.core.Stats
 import com.remote.swim.core.SwimResult
+import com.remote.swim.core.Tone
 import com.remote.swim.core.formatTime
 import com.remote.swim.phone.databinding.ActivityHistoryBinding
+import com.remote.swim.phone.databinding.RowBadgeBinding
 import com.remote.swim.phone.databinding.RowCardBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 class HistoryActivity : AppCompatActivity() {
     private lateinit var ui: ActivityHistoryBinding
     private lateinit var store: Store
     private val dayFormat = SimpleDateFormat("dd/MM/yyyy", Locale.US)
+    private val shortFormat = SimpleDateFormat("dd/MM", Locale.US)
     private val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,6 +32,7 @@ class HistoryActivity : AppCompatActivity() {
         setContentView(ui.root)
         store = Store(this)
         ui.title.paintTitle()
+        ui.measure.addOnButtonCheckedListener { _, _, checked -> if (checked) renderTrend(store.results()) }
     }
 
     override fun onResume() {
@@ -43,6 +49,8 @@ class HistoryActivity : AppCompatActivity() {
         ui.charts.visibility = if (results.isEmpty()) View.GONE else View.VISIBLE
         val now = System.currentTimeMillis()
         ui.weeks.show(Stats.weeks(results, now, WEEKS), now, store.weekGoal)
+        renderTrend(results)
+        renderBadges(results, now)
         val records = Stats.records(results)
         ui.recordsTitle.visibility = if (records.isEmpty()) View.GONE else View.VISIBLE
         ui.records.visibility = ui.recordsTitle.visibility
@@ -60,6 +68,35 @@ class HistoryActivity : AppCompatActivity() {
             card.subtitle.text = dateFormat.format(Date(r.startedAt))
             card.detail.text = overview(r)
             card.root.setOnClickListener { showDetail(r) }
+        }
+    }
+
+    private fun renderTrend(results: List<SwimResult>) {
+        val sessions = Stats.comparable(results, TREND)
+        val strokes = sessions.filter { it.swolf != null }
+        ui.trendPart.visibility = if (sessions.size < 2) View.GONE else View.VISIBLE
+        ui.measure.visibility = if (strokes.size < 2) View.GONE else View.VISIBLE
+        if (sessions.size < 2) return
+        val pool = "مسبح ${sessions.first().pool} م"
+        fun days(shown: List<SwimResult>) = shown.map { shortFormat.format(Date(it.startedAt)) }
+        if (ui.measure.checkedButtonId == R.id.swolf && strokes.size >= 2) {
+            ui.trend.show(days(strokes), strokes.map { it.swolf!! }, Int::toString)
+            ui.trendDetail.text = "ثواني الطول + عدد الضربات فيه (SWOLF). ملي كيطلع الخط، كتعوم بمجهود قل. $pool"
+        } else {
+            ui.trend.show(days(sessions), sessions.map { (it.paceMsPer100 / 1000).toInt() }) { formatTime(it * 1000L) }
+            ui.trendDetail.text = "الوقت لكل 100 م. ملي كيطلع الخط، كتعوم أسرع. $pool"
+        }
+    }
+
+    private fun renderBadges(results: List<SwimResult>, now: Long) {
+        ui.badges.removeAllViews()
+        for (badge in Stats.badges(results, now)) with(RowBadgeBinding.inflate(layoutInflater, ui.badges, true)) {
+            mark.paintMark(Tone.DONE.takeIf { badge.earned }, "★")
+            name.text = badge.name
+            about.text = if (badge.earned) "تحقق" else "${badge.done} من ${badge.goal}"
+            progress.visibility = if (badge.earned) View.INVISIBLE else View.VISIBLE
+            progress.max = badge.goal
+            progress.progress = badge.done
         }
     }
 
@@ -96,7 +133,22 @@ class HistoryActivity : AppCompatActivity() {
                 rep.swolf?.let { append(" · SWOLF $it") }
             }
         }
-        return SpannableStringBuilder(overview(r)).append("\n\n" + reps.joinToString("\n\n"))
+        return SpannableStringBuilder(overview(r)).append(progress(r)).append("\n\n" + reps.joinToString("\n\n"))
+    }
+
+    /** SWOLF of the session, and what changed since the last one of its kind. */
+    private fun progress(r: SwimResult): CharSequence = SpannableStringBuilder().apply {
+        val before = Stats.previous(store.results(), r)
+        r.swolf?.let { append("\nالمجهود: SWOLF $it") }
+        if (before == null) return@apply
+        if (r.swolf != null) before.swolf?.let { append(" (كان $it)") }
+        append("\n\nمقارنة مع آخر «${MonthPlan.kind(before.name)}» (${dayFormat.format(Date(before.startedAt))}): ")
+        val seconds = ((before.paceMsPer100 - r.paceMsPer100) / 1000).toInt()
+        when {
+            seconds > 0 -> colored("أسرع بـ $seconds ث", Tone.ENDURANCE.text).append(" لكل 100 م")
+            seconds < 0 -> append("أبطأ بـ ${abs(seconds)} ث لكل 100 م")
+            else -> append("نفس الوتيرة")
+        }
     }
 
     private fun confirmDelete(r: SwimResult) {
@@ -112,5 +164,6 @@ class HistoryActivity : AppCompatActivity() {
 
     private companion object {
         const val WEEKS = 8
+        const val TREND = 12
     }
 }

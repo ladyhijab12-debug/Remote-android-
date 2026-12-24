@@ -126,25 +126,3 @@ fun planPace(cssSec: Int): Int = if (cssSec > 0) cssSec + 10 else 135
 /** Roughly how long the workout takes when 100 m take [pace] seconds. */
 fun Workout.estimateSec(pace: Int): Int =
     sets.sumOf { it.reps * (it.distance * pace / 100 + it.restSec) } - (sets.lastOrNull()?.restSec ?: 0)
-
-/**
- * The same sets in the same order, each made shorter by about the same share, so that all of it takes
- * at most [seconds]. A workout that is short enough stays as it is.
- */
-fun Workout.fitTo(seconds: Int, pace: Int): Workout {
-    if (estimateSec(pace) <= seconds) return this
-    // A single long swim gives up 100 m at a time, everything else a repetition.
-    fun steps(s: SwimSet) = if (s.reps > 1) s.reps else if (s.distance % 100 == 0) s.distance / 100 else 1
-    fun SwimSet.keep(n: Int) = if (reps > 1) copy(reps = n) else if (steps(this) > 1) copy(distance = n * 100) else this
-    val kept = MutableList(sets.size) { 1 }
-    fun fitted() = copy(sets = sets.mapIndexed { i, s -> s.keep(kept[i]) })
-    while (true) {
-        val next = sets.indices.filter { kept[it] < steps(sets[it]) }
-            .sortedBy { kept[it].toDouble() / steps(sets[it]) }
-            .firstOrNull {
-                kept[it]++
-                (fitted().estimateSec(pace) <= seconds).also { fits -> if (!fits) kept[it]-- }
-            }
-        if (next == null) return fitted()
-    }
-}

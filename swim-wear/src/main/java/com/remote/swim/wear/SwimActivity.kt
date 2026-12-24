@@ -25,6 +25,7 @@ import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
 import com.remote.swim.core.formatTime
 import com.remote.swim.wear.databinding.ActivitySwimBinding
+import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -89,8 +90,7 @@ class SwimActivity : ComponentActivity() {
         }
 
         plan = store.plan
-        val index = intent.getIntExtra(EXTRA_INDEX, FREE)
-        workout = plan.workouts.getOrNull(index) ?: if (index == HALF_HOUR) Workout.HALF_HOUR else Workout.FREE
+        workout = intent.getStringExtra(EXTRA_WORKOUT)?.let { Workout.fromJson(JSONObject(it)) } ?: Workout.FREE
 
         ui.live.setOnClickListener { onTap() }
         ui.menuBack.setOnClickListener { closeMenu() }
@@ -288,21 +288,16 @@ class SwimActivity : ComponentActivity() {
                     if (s.targetLengths > 0) "الطول ${e.lengths} من ${s.targetLengths}" else "${e.lengths} طول"
                 )
                 if (s.targetMs > 0) line.append("\nالهدف ${formatTime(s.targetMs)}").pace(e.behindTargetMs)
-                else if (e.goalMs > 0) line.append("\nالهدف ${formatTime(e.goalMs)}")
-                val done = when {
-                    s.targetLengths > 0 -> e.lengths.toFloat() / s.targetLengths
-                    e.goalMs > 0 -> e.totalElapsed(now).toFloat() / e.goalMs
-                    else -> e.distance % 100 / 100f
-                }
+                val done = if (s.targetLengths > 0) e.lengths.toFloat() / s.targetLengths else e.distance % 100 / 100f
                 show(
                     title, formatTime(e.stepElapsed(now)), line, totals, source ?: "الزر: وصلت · مرتين: توقف",
-                    if (workout.goalSec > 0) Tone.of(workout) else Tone.of(s.zone), done,
+                    Tone.of(s.zone), done,
                 )
             }
             is Step.Rest -> {
                 val time = if (s.durationMs > 0) e.restLeft(now) + 999 else e.stepElapsed(now)
                 val next = e.nextSwim?.let { n ->
-                    if (n.targetLengths > 0) "الجاي: ${n.label} ${n.targetLengths * plan.pool} م" else ""
+                    if (n.targetLengths > 0) "الجاي: ${n.label} ${n.targetLengths * e.pool} م" else ""
                 }.orEmpty()
                 show(
                     if (e.isCountdown) "وجد راسك" else "راحة", formatTime(time), next,
@@ -370,9 +365,8 @@ class SwimActivity : ComponentActivity() {
     }
 
     companion object {
-        const val EXTRA_INDEX = "index"
-        const val FREE = -1
-        const val HALF_HOUR = -2
+        /** The workout itself and not its place in the plan, which the phone may change at any time. */
+        const val EXTRA_WORKOUT = "workout"
         const val LOCKED_HOLD_MS = 1500L
         private const val HOLD_MS = 600L
         private const val HOLD_SLOP_DP = 20

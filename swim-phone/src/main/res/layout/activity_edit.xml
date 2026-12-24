@@ -9,7 +9,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="20dp">
-        <TextView style="@style/Title" android:text="تعديل الحصة" />
+        <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="تعديل الحصة" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp" >
         <com.google.android.material.textfield.TextInputLayout style="@style/Field" android:layout_weight="1" android:hint="سمية الحصة">
             <com.google.android.material.textfield.TextInputEditText android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:maxLines="1" />
@@ -22,9 +22,9 @@
         </LinearLayout>
         <TextView android:id="@+id/total" style="@style/Section" />
         <LinearLayout android:id="@+id/sets" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/addSet" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="زيد مجموعة" android:layout_marginTop="10dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/addSet" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="زيد مجموعة" android:textColor="@color/brand" app:backgroundTint="@color/surface" android:layout_marginTop="10dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/save" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="سجّل" android:layout_marginTop="16dp" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/delete" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="مسح الحصة" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/delete" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="مسح الحصة" android:textColor="@color/danger" />
 
     </LinearLayout>
 </ScrollView>

@@ -2,6 +2,7 @@ package com.remote.swim.phone
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.SpannableStringBuilder
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -25,6 +26,7 @@ class HistoryActivity : AppCompatActivity() {
         ui = ActivityHistoryBinding.inflate(layoutInflater)
         setContentView(ui.root)
         store = Store(this)
+        ui.title.paintTitle()
     }
 
     override fun onResume() {
@@ -44,22 +46,27 @@ class HistoryActivity : AppCompatActivity() {
         val records = Stats.records(results)
         ui.recordsTitle.visibility = if (records.isEmpty()) View.GONE else View.VISIBLE
         ui.records.visibility = ui.recordsTitle.visibility
-        ui.records.text = records.joinToString("\n") {
-            "${it.distance} م: ${formatTime(it.timeMs)} · ${dayFormat.format(Date(it.startedAt))}"
+        ui.records.text = SpannableStringBuilder().apply {
+            records.forEachIndexed { i, it ->
+                if (i > 0) append("\n")
+                colored("${it.distance} م", getColor(R.color.distance)).append(": ")
+                    .colored(formatTime(it.timeMs), getColor(R.color.time)).append(" · ${dayFormat.format(Date(it.startedAt))}")
+            }
         }
         ui.list.removeAllViews()
         results.forEach { r ->
             val card = RowCardBinding.inflate(layoutInflater, ui.list, true)
-            card.title.text = "${r.distance} م · ${r.name}"
+            card.title.text = SpannableStringBuilder().colored("${r.distance} م", getColor(R.color.distance)).append(" · ${r.name}")
             card.subtitle.text = dateFormat.format(Date(r.startedAt))
             card.detail.text = overview(r)
             card.root.setOnClickListener { showDetail(r) }
         }
     }
 
-    private fun overview(r: SwimResult) = buildString {
-        append("الوقت ${formatTime(r.durationMs)} · الوتيرة ${formatTime(r.paceMsPer100)} لكل 100م")
-        if (r.avgHr > 0) append("\nالقلب: متوسط ${r.avgHr} · أقصى ${r.maxHr}")
+    private fun overview(r: SwimResult): CharSequence = SpannableStringBuilder().apply {
+        append("الوقت ").colored(formatTime(r.durationMs), getColor(R.color.time))
+        append(" · الوتيرة ").colored(formatTime(r.paceMsPer100), getColor(R.color.distance)).append(" لكل 100م")
+        if (r.avgHr > 0) append("\n").colored("♥ متوسط ${r.avgHr} · أقصى ${r.maxHr}", getColor(R.color.heart))
     }
 
     private fun showDetail(r: SwimResult) {
@@ -75,13 +82,13 @@ class HistoryActivity : AppCompatActivity() {
 
     private fun title(r: SwimResult) = "${r.distance} م · مسبح ${r.pool} م"
 
-    private fun share(r: SwimResult, text: String) {
+    private fun share(r: SwimResult, text: CharSequence) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, "${r.name}\n${title(r)}\n${dateFormat.format(Date(r.startedAt))}\n\n$text")
         startActivity(Intent.createChooser(send, "شارك الحصة"))
     }
 
-    private fun describe(r: SwimResult): String {
+    private fun describe(r: SwimResult): CharSequence {
         val reps = r.reps.mapIndexed { i, rep ->
             buildString {
                 append("${i + 1}. ${rep.label}\n${rep.distance}م فـ ${formatTime(rep.timeMs)}")
@@ -89,7 +96,7 @@ class HistoryActivity : AppCompatActivity() {
                 rep.swolf?.let { append(" · SWOLF $it") }
             }
         }
-        return overview(r) + "\n\n" + reps.joinToString("\n\n")
+        return SpannableStringBuilder(overview(r)).append("\n\n" + reps.joinToString("\n\n"))
     }
 
     private fun confirmDelete(r: SwimResult) {

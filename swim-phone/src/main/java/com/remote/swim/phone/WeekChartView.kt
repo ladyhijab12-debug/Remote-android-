@@ -4,11 +4,14 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import com.remote.swim.core.Tone
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -16,10 +19,16 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
-/** Metres per week as columns, this week on the left as Arabic reads. A tap shows the number of a week. */
+/**
+ * Metres per week as columns, this week on the left as Arabic reads. A tap shows the number of a week.
+ * Weeks that reached the goal are green, as endurance is everywhere else.
+ */
 class WeekChartView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val density = resources.displayMetrics.density
-    private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.brand) }
+    private val top = 26 * density
+    private val base get() = height - 22 * density
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val reached = Paint(Paint.ANTI_ALIAS_FLAG)
     private val axis = Paint().apply {
         color = context.getColor(R.color.text_dim)
         alpha = 90
@@ -59,6 +68,12 @@ class WeekChartView(context: Context, attrs: AttributeSet?) : View(context, attr
         invalidate()
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        fun fill(tone: Tone) = LinearGradient(0f, top, 0f, base, tone.ring, null, Shader.TileMode.CLAMP)
+        bar.shader = fill(Tone.EASY)
+        reached.shader = fill(Tone.ENDURANCE)
+    }
+
     @SuppressLint("ClickableViewAccessibility") // Every number is in the content description.
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (values.isEmpty() || event.actionMasked != MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
@@ -70,8 +85,6 @@ class WeekChartView(context: Context, attrs: AttributeSet?) : View(context, attr
 
     override fun onDraw(canvas: Canvas) {
         if (values.isEmpty()) return
-        val top = 26 * density
-        val base = height - 22 * density
         val scale = (base - top) / max(1, max(values.max(), goal))
         val slot = width.toFloat() / values.size
         val half = min(24 * density, slot * 0.6f) / 2
@@ -85,7 +98,7 @@ class WeekChartView(context: Context, attrs: AttributeSet?) : View(context, attr
                 val r = min(round, base - y)
                 path.reset()
                 path.addRoundRect(x - half, y, x + half, base, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f), Path.Direction.CW)
-                canvas.drawPath(path, bar)
+                canvas.drawPath(path, if (goal > 0 && value >= goal) reached else bar)
             }
             text(canvas, names[i], x, height - 5 * density, i == selected)
         }

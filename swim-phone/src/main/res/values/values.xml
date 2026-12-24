@@ -2,19 +2,27 @@
 <resources>
     <string name="app_name">السباحة ديالي</string>
 
-    <color name="bg">#FF0E1518</color>
-    <color name="surface">#FF1B262B</color>
-    <color name="brand">#FF22B8CF</color>
-    <color name="brand_dark">#FF0B7285</color>
-    <color name="on_brand">#FF00252B</color>
+    <color name="bg">#FF000000</color>
+    <color name="surface">#FF1F2A30</color>
+    <color name="track">#FF3A4950</color>
+    <color name="brand">#FF22D3EE</color>
+    <color name="on_brand">#FF06141A</color>
     <color name="text">#FFF1F5F6</color>
-    <color name="text_dim">#FF9FB0B7</color>
+    <color name="text_dim">#FFA9B7BE</color>
+    <!-- The numbers have the same colours as on the watch. -->
+    <color name="distance">#FF5EEAD4</color>
+    <color name="time">#FFFFD43B</color>
+    <color name="heart">#FFFF7088</color>
+    <color name="danger">#FFFF8585</color>
 
     <style name="Theme.Swim" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/brand</item>
         <item name="colorOnPrimary">@color/on_brand</item>
-        <item name="colorSecondaryContainer">@color/brand_dark</item>
-        <item name="colorOnSecondaryContainer">@color/text</item>
+        <item name="colorSecondaryContainer">@color/brand</item>
+        <item name="colorOnSecondaryContainer">@color/on_brand</item>
+        <item name="colorSurface">@color/bg</item>
+        <item name="colorSurfaceContainerHigh">@color/surface</item>
+        <item name="colorOutline">@color/track</item>
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:colorBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>

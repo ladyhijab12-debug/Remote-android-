@@ -21,6 +21,7 @@ import com.remote.swim.core.Step
 import com.remote.swim.core.SwimEngine
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.SwimResult
+import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
 import com.remote.swim.core.formatTime
 import com.remote.swim.wear.databinding.ActivitySwimBinding

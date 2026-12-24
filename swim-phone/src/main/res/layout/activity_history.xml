@@ -9,7 +9,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="20dp">
-        <TextView style="@style/Title" android:text="النتائج ديالي" />
+        <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="النتائج ديالي" />
         <TextView android:id="@+id/summary" style="@style/Dim" android:layout_marginTop="4dp" />
         <LinearLayout android:id="@+id/charts" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
             <TextView style="@style/Section" android:text="الأمتار فكل أسبوع" />

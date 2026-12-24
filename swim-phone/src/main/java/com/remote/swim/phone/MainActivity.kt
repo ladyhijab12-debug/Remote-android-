@@ -3,6 +3,7 @@ package com.remote.swim.phone
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
+import android.text.SpannableStringBuilder
 import android.view.View
 import android.widget.EditText
 import android.widget.Toast
@@ -17,7 +18,9 @@ import com.remote.swim.core.Programs
 import com.remote.swim.core.Stats
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.Sync
+import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
+import com.remote.swim.core.Zone
 import com.remote.swim.core.cssPace
 import com.remote.swim.core.formatTime
 import com.remote.swim.core.parseTime
@@ -49,6 +52,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(ui.root)
         store = Store(this)
 
+        ui.title.paintTitle()
+        ui.send.paint(Tone.EASY)
+        ui.zones.text = SpannableStringBuilder().apply {
+            Zone.entries.forEach { dot(it).append("${it.title}     ") }
+        }
         ui.send.setOnClickListener { send() }
         ui.history.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         ui.goalEdit.setOnClickListener { askGoal() }
@@ -178,9 +186,17 @@ class MainActivity : AppCompatActivity() {
             val card = RowCardBinding.inflate(layoutInflater, ui.workouts, true)
             card.title.text = "${w.name} · ${w.totalDistance(plan.pool)} م"
             card.subtitle.text = w.focus
-            card.detail.text = w.sets.joinToString("\n") { s ->
-                val rest = if (s.restSec > 0) " · راحة ${s.restSec}ث" else ""
-                "${s.reps} × ${s.distance}م ${s.label}$rest"
+            card.top.background = Tone.of(w).cardTop(resources.displayMetrics.density)
+            card.title.setTextColor(Tone.INK)
+            card.subtitle.setTextColor(Tone.INK)
+            card.detail.setPadding(card.detail.paddingLeft, card.top.paddingTop, card.detail.paddingRight, card.detail.paddingBottom)
+            card.detail.text = SpannableStringBuilder().apply {
+                w.sets.forEachIndexed { n, s ->
+                    if (n > 0) append("\n")
+                    dot(s.zone).append("${s.reps} × ${s.distance}م ${s.label}")
+                    if (s.zone != Zone.EASY) append(" · ${s.zone.title}")
+                    if (s.restSec > 0) append(" · ").colored("راحة ${s.restSec}ث", Tone.REST.text)
+                }
             }
             card.root.setOnClickListener { edit(i) }
         }
@@ -199,6 +215,7 @@ class MainActivity : AppCompatActivity() {
         ui.weekProgress.visibility = if (goal > 0) View.VISIBLE else View.GONE
         ui.weekProgress.max = goal.coerceAtLeast(1)
         ui.weekProgress.progress = done.coerceAtMost(goal)
+        ui.weekProgress.setIndicatorColor((if (done >= goal) Tone.ENDURANCE else Tone.EASY).text)
         ui.goalEdit.text = if (goal > 0) "بدل هدف الأسبوع" else "حدد هدف الأسبوع"
     }
 

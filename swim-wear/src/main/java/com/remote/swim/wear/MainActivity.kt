@@ -18,6 +18,7 @@ import android.view.ViewGroup.MarginLayoutParams
 import android.widget.LinearLayout
 import android.view.WindowManager
 import android.widget.TextView
+import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
 import com.remote.swim.wear.databinding.ActivityMainBinding
 
@@ -40,9 +41,8 @@ class MainActivity : Activity() {
             store.plan = plan.copy(pool = if (plan.pool == 25) 50 else 25)
             render()
         }
-        val colours = Tone.DONE.ring.take(4).toIntArray()
         ui.title.paint.shader =
-            LinearGradient(0f, 0f, ui.title.paint.measureText(ui.title.text.toString()), 0f, colours, null, Shader.TileMode.CLAMP)
+            LinearGradient(0f, 0f, ui.title.paint.measureText(ui.title.text.toString()), 0f, Tone.TITLE, null, Shader.TileMode.CLAMP)
         ui.pool.setTextColor(Tone.EASY.text)
         ui.lock.setOnClickListener {
             store.swimLock = !store.swimLock

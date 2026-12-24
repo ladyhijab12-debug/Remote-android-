@@ -246,4 +246,10 @@ class SwimEngineTest {
             Stats.records(all).map { it.distance to it.timeMs })
         assertEquals(emptyList<SwimRecord>(), Stats.records(emptyList()))
     }
+
+    @Test fun coloursTellHowHardAWorkoutIs() {
+        assertEquals(listOf(Tone.EASY, Tone.ENDURANCE, Tone.THRESHOLD), Programs.BEGINNER.map { Tone.of(it) })
+        assertEquals(listOf(Tone.SPRINT, Tone.HARD, Tone.SPRINT), Programs.SPEED.map { Tone.of(it) })
+        assertEquals(Tone.EASY, Tone.of(Workout.FREE))
+    }
 }

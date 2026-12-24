@@ -9,12 +9,12 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="20dp">
-        <TextView style="@style/Title" android:text="@string/app_name" />
+        <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="@string/app_name" />
         <TextView android:id="@+id/watchStatus" style="@style/Dim" android:layout_marginTop="4dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/send" style="@style/Widget.Material3.Button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="صيفط البرنامج للساعة" android:layout_marginTop="10dp" />
         <LinearLayout android:id="@+id/history" style="@style/Card" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground">
-            <TextView android:id="@+id/weekDistance" style="@style/Title" />
-            <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/weekProgress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" app:trackThickness="8dp" app:trackCornerRadius="4dp" />
+            <TextView android:id="@+id/weekDistance" style="@style/Title" android:textColor="@color/distance" android:textSize="32sp" />
+            <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/weekProgress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" app:trackColor="@color/track" app:trackThickness="10dp" app:trackCornerRadius="5dp" app:trackStopIndicatorSize="0dp" />
             <TextView android:id="@+id/weekDetail" style="@style/Dim" />
         </LinearLayout>
         <com.google.android.material.button.MaterialButton android:id="@+id/goalEdit" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -38,8 +38,9 @@
         <TextView android:id="@+id/css" style="@style/Dim" android:layout_marginTop="4dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/cssEdit" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="دخّل وقت 400م و200م" />
         <TextView style="@style/Section" android:text="الحصص ديالي" />
+        <TextView android:id="@+id/zones" style="@style/Dim" android:layout_marginTop="4dp" />
         <LinearLayout android:id="@+id/workouts" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/addWorkout" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="زيد حصة جديدة" android:layout_marginTop="10dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/addWorkout" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="زيد حصة جديدة" android:textColor="@color/brand" app:backgroundTint="@color/surface" android:layout_marginTop="10dp" />
 
     </LinearLayout>
 </ScrollView>

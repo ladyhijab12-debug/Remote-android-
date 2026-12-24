@@ -1,11 +1,14 @@
 package com.remote.swim.phone
 
 import android.os.Bundle
+import android.text.SpannableStringBuilder
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.remote.swim.core.SwimSet
+import com.remote.swim.core.Tone
 import com.remote.swim.core.Workout
 import com.remote.swim.core.Zone
 import com.remote.swim.phone.databinding.ActivityEditBinding
@@ -26,6 +29,8 @@ class EditActivity : AppCompatActivity() {
         setContentView(ui.root)
         store = Store(this)
         applyScreenOn(store)
+        ui.title.paintTitle()
+        ui.save.paint(Tone.EASY)
 
         val workout = savedInstanceState?.getString(STATE)
             ?.let { Workout.fromJson(org.json.JSONObject(it)) }
@@ -62,13 +67,13 @@ class EditActivity : AppCompatActivity() {
             distance.setText(set.distance.toString())
             rest.setText(set.restSec.toString())
             listOf(reps, distance).forEach { it.doAfterTextChanged { updateTotal() } }
-            zone.text = zoneText(set.zone)
+            zone.show(set.zone)
             zone.setOnClickListener {
                 MaterialAlertDialogBuilder(this@EditActivity)
                     .setTitle("الشدة")
-                    .setItems(Zone.entries.map { it.title }.toTypedArray()) { _, i ->
+                    .setItems(Zone.entries.map { SpannableStringBuilder().dot(it).append(it.title) }.toTypedArray<CharSequence>()) { _, i ->
                         row.zone = Zone.entries[i]
-                        zone.text = zoneText(row.zone)
+                        zone.show(row.zone)
                     }.show()
             }
             up.setOnClickListener {
@@ -88,7 +93,10 @@ class EditActivity : AppCompatActivity() {
         }
     }
 
-    private fun zoneText(zone: Zone) = "الشدة: ${zone.title}"
+    private fun MaterialButton.show(zone: Zone) {
+        text = "الشدة: ${zone.title}"
+        paint(Tone.of(zone))
+    }
 
     /** Null when a number is missing or out of range. */
     private fun read(row: Row): SwimSet? {

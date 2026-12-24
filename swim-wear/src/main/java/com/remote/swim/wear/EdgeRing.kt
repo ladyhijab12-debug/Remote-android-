@@ -9,6 +9,7 @@ import android.graphics.SweepGradient
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
+import com.remote.swim.core.Tone
 
 /**
  * The coloured ring along the edge: how much of the repetition is swum or how much rest is left.

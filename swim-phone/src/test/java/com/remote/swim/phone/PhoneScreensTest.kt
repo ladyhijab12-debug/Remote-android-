@@ -5,16 +5,20 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.remote.swim.core.Programs
 import com.remote.swim.core.RepResult
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.SwimResult
+import com.remote.swim.core.Tone
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +55,14 @@ class PhoneScreensTest {
         assertEquals("400 م", a.findViewById<TextView>(R.id.weekDistance).text.toString())
         assertTrue(a.findViewById<TextView>(R.id.weekDetail).text.contains("2600"))
         a.shoot("phone-main")
+        val rest = (a.findViewById<TextView>(R.id.detail).text as Spanned).getSpans(0, 1, ForegroundColorSpan::class.java)
+        assertEquals("the warm-up is easy", Tone.EASY.dot, rest.single().foregroundColor)
+        val bar = a.findViewById<LinearProgressIndicator>(R.id.weekProgress)
+        assertEquals(Tone.EASY.text, bar.indicatorColor.single())
+        saveResult(reps = 30)
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().let {
+            assertEquals("green when the goal is reached", Tone.ENDURANCE.text, it.findViewById<LinearProgressIndicator>(R.id.weekProgress).indicatorColor.single())
+        }
         a.findViewById<View>(R.id.openWater).performClick()
         assertEquals(Programs.OPEN_WATER, Store(app).plan.workouts)
         a.findViewById<View>(R.id.advanced).performClick()

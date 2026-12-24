@@ -11,7 +11,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
-import com.remote.swim.core.Programs
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.SwimSet
 import com.remote.swim.core.Workout
@@ -54,12 +53,6 @@ class WatchScreensTest {
         assertEquals(50, Store(app).plan.pool)
         activity.findViewById<View>(R.id.lock).performClick()
         assertFalse(Store(app).swimLock)
-    }
-
-    @Test fun coloursTellHowHardAWorkoutIs() {
-        assertEquals(listOf(Tone.EASY, Tone.ENDURANCE, Tone.THRESHOLD), Programs.BEGINNER.map { Tone.of(it) })
-        assertEquals(listOf(Tone.SPRINT, Tone.HARD, Tone.SPRINT), Programs.SPEED.map { Tone.of(it) })
-        assertEquals(Tone.EASY, Tone.of(Workout.FREE))
     }
 
     @Test fun phonePlanIsNotReappliedOverALocalPoolChange() {

@@ -4,11 +4,14 @@
 
     <color name="brand">#FF22B8CF</color>
     <color name="brand_dark">#FF0B7285</color>
-    <color name="rest">#FFFFC078</color>
     <color name="surface">#FF1F2A30</color>
     <color name="text">#FFFFFFFF</color>
     <color name="text_dim">#FFA9B7BE</color>
-    <color name="danger">#FFE5484D</color>
+    <color name="distance">#FF5EEAD4</color>
+    <color name="time">#FFFFD43B</color>
+    <color name="heart">#FFFF7088</color>
+    <color name="ahead">#FF5BE38A</color>
+    <color name="behind">#FFFFA24C</color>
 
     <string-array name="android_wear_capabilities" translatable="false">
         <item>swim_watch</item>
@@ -43,7 +46,10 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">70dp</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:textSize">18sp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">#FF06141A</item>
+        <item name="android:paddingTop">9dp</item>
+        <item name="android:paddingBottom">5dp</item>
         <item name="android:textStyle">bold</item>
     </style>
 </resources>

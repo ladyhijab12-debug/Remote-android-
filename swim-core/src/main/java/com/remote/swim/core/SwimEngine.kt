@@ -19,6 +19,7 @@ sealed interface Step {
         val reps: Int,
         val targetLengths: Int,
         val targetMs: Long,
+        val zone: Zone = Zone.EASY,
     ) : Step
 
     /** [durationMs] is 0 for an open rest, which lasts until the swimmer goes again. */
@@ -78,7 +79,7 @@ class SwimEngine(
                 val offset = set.zone.offsetSec
                 val target = if (cssSec > 0 && offset != null) (cssSec + offset) * 10L * n * pool else 0L
                 for (rep in 1..set.reps) {
-                    steps += Step.Swim(set.label, rep, set.reps, n, target)
+                    steps += Step.Swim(set.label, rep, set.reps, n, target, set.zone)
                     if (set.restSec > 0) steps += Step.Rest(set.restSec * 1000L)
                 }
             }

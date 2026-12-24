@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
+import com.remote.swim.core.Programs
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.SwimSet
 import com.remote.swim.core.Workout
@@ -47,10 +48,18 @@ class WatchScreensTest {
         // Three planned workouts, half an hour and the free swim.
         assertEquals(5, activity.findViewById<android.view.ViewGroup>(R.id.workouts).childCount)
         activity.shoot("watch-main")
+        activity.findViewById<View>(R.id.scroll).scrollTo(0, 420)
+        activity.shoot("watch-main-2")
         activity.findViewById<View>(R.id.pool).performClick()
         assertEquals(50, Store(app).plan.pool)
         activity.findViewById<View>(R.id.lock).performClick()
         assertFalse(Store(app).swimLock)
+    }
+
+    @Test fun coloursTellHowHardAWorkoutIs() {
+        assertEquals(listOf(Tone.EASY, Tone.ENDURANCE, Tone.THRESHOLD), Programs.BEGINNER.map { Tone.of(it) })
+        assertEquals(listOf(Tone.SPRINT, Tone.HARD, Tone.SPRINT), Programs.SPEED.map { Tone.of(it) })
+        assertEquals(Tone.EASY, Tone.of(Workout.FREE))
     }
 
     @Test fun phonePlanIsNotReappliedOverALocalPoolChange() {
@@ -78,6 +87,8 @@ class WatchScreensTest {
         e.onLengths(1, SystemClock.elapsedRealtime())
         advance(1)
         activity.shoot("watch-swim")
+        val ring = activity.findViewById<EdgeRing>(R.id.ring)
+        assertEquals("one of two lengths", 0.5f, ring.progress)
 
         val arrived = e.stepElapsed(SystemClock.elapsedRealtime())
         activity.back()
@@ -87,6 +98,7 @@ class WatchScreensTest {
         assertEquals(arrived, e.lastRep!!.timeMs)
         advance(4)
         activity.shoot("watch-rest")
+        assertTrue("the rest runs out: ${ring.progress}", ring.progress in 0.6f..0.85f)
         advance(20)
         activity.shoot("watch-swim-manual")
         activity.back()

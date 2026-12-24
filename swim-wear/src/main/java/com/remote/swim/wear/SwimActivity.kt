@@ -6,10 +6,14 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.wear.ambient.AmbientLifecycleObserver
 import com.remote.swim.core.RepResult
@@ -53,7 +57,7 @@ class SwimActivity : ComponentActivity() {
     private var holdX = 0f
     private var holdY = 0f
     private val holdDone = Runnable {
-        ui.ring.stop()
+        ui.ring.stopHold()
         showMenu()
     }
 
@@ -109,6 +113,7 @@ class SwimActivity : ComponentActivity() {
         ui.menuFinish.setOnClickListener {
             if (ui.menuFinish.text == FINISH) {
                 ui.menuFinish.text = FINISH_SURE
+                ui.menuFinish.icon(0)
                 closeMenuLater()
             } else {
                 SwimService.engine?.finish(SystemClock.elapsedRealtime())
@@ -129,7 +134,7 @@ class SwimActivity : ComponentActivity() {
         SwimService.screenVisible = false
         handler.removeCallbacksAndMessages(null)
         if (presses > 0) settlePresses.run()
-        ui.ring.stop()
+        ui.ring.stopHold()
         closeMenu()
         super.onStop()
     }
@@ -177,7 +182,7 @@ class SwimActivity : ComponentActivity() {
                 holdY = event.y
                 val hold = if (store.swimLock) LOCKED_HOLD_MS else HOLD_MS
                 handler.postDelayed(holdDone, hold)
-                ui.ring.start(hold)
+                ui.ring.startHold(hold)
                 explainUntil = SystemClock.elapsedRealtime() + EXPLAIN_MS
                 render()
             }
@@ -190,7 +195,7 @@ class SwimActivity : ComponentActivity() {
 
     private fun stopHold() {
         handler.removeCallbacks(holdDone)
-        ui.ring.stop()
+        ui.ring.stopHold()
     }
 
     private fun onTap() {
@@ -211,6 +216,10 @@ class SwimActivity : ComponentActivity() {
         val done = "${e.distance} م · ${formatTime(e.totalElapsed(SystemClock.elapsedRealtime()))}"
         ui.menuTitle.text = if (e.isPaused) "موقوفة\n$done" else done
         ui.menuPause.text = if (e.isPaused) "كمّل" else "وقفة"
+        ui.menuPause.background = (if (e.isPaused) Tone.ENDURANCE else Tone.THRESHOLD).button(this)
+        ui.menuPause.icon(if (e.isPaused) R.drawable.ic_play else R.drawable.ic_pause)
+        ui.menuFinish.background = Tone.STOP.button(this)
+        ui.menuFinish.icon(R.drawable.ic_stop)
         ui.menuBack.visibility = if (e.isPaused) View.GONE else View.VISIBLE
         ui.menuUndo.visibility = if (e.canUndo) View.VISIBLE else View.GONE
         ui.menuLock.text = if (store.swimLock) "حيد القفل" else "شعل القفل"
@@ -218,8 +227,11 @@ class SwimActivity : ComponentActivity() {
         ui.menu.scrollTo(0, 0)
         if (ui.menu.visibility != View.VISIBLE) menuSince = SystemClock.elapsedRealtime()
         ui.menu.visibility = View.VISIBLE
+        render()
         closeMenuLater()
     }
+
+    private fun TextView.icon(id: Int) = setCompoundDrawablesWithIntrinsicBounds(0, id, 0, 0)
 
     private fun closeMenuLater() {
         handler.removeCallbacks(hideMenu)
@@ -248,18 +260,20 @@ class SwimActivity : ComponentActivity() {
         when {
             e != null -> renderLive(e, now)
             result != null -> renderSummary(result)
-            else -> show(
-                workout.name, "ابدا", if (workout.isFree) "مسبح ${plan.pool} م" else "${workout.totalDistance(plan.pool)} م",
-                workout.focus, "قيس الشاشة باش تبدا\nباش توقف: الزر مرتين",
-            )
+            else -> {
+                val tone = Tone.of(workout)
+                show(
+                    workout.name, "ابدا", if (workout.isFree) "مسبح ${plan.pool} م" else "${workout.totalDistance(plan.pool)} م",
+                    workout.focus, "قيس الشاشة باش تبدا\nباش توقف: الزر مرتين", tone, 1f, button = true,
+                )
+            }
         }
     }
 
     private fun renderLive(e: SwimEngine, now: Long) {
-        val totals = buildString {
-            append("${e.distance} م · ${formatTime(e.totalElapsed(now))}")
-            if (e.heartRate > 0) append(" · ♥ ${e.heartRate}")
-        }
+        val totals = SpannableStringBuilder().colored("${e.distance} م", R.color.distance).append(" · ")
+            .colored(formatTime(e.totalElapsed(now)), R.color.time)
+        if (e.heartRate > 0) totals.append(" · ").colored("♥ ${e.heartRate}", R.color.heart)
         val source = when (SwimService.sensors) {
             SwimService.Sensors.STARTING -> "كنشعلو الحساسات…"
             SwimService.Sensors.AUTO -> null
@@ -269,13 +283,20 @@ class SwimActivity : ComponentActivity() {
         when (val s = e.step) {
             is Step.Swim -> {
                 val title = if (s.reps > 1 && s.targetLengths > 0) "${s.rep}/${s.reps} ${s.label}" else s.label
-                val lengths = if (s.targetLengths > 0) "الطول ${e.lengths} من ${s.targetLengths}" else "${e.lengths} طول"
-                val target = when {
-                    s.targetMs > 0 -> "\nالهدف ${formatTime(s.targetMs)}" + pace(e.behindTargetMs)
-                    e.goalMs > 0 -> "\nالهدف ${formatTime(e.goalMs)}"
-                    else -> ""
+                val line = SpannableStringBuilder(
+                    if (s.targetLengths > 0) "الطول ${e.lengths} من ${s.targetLengths}" else "${e.lengths} طول"
+                )
+                if (s.targetMs > 0) line.append("\nالهدف ${formatTime(s.targetMs)}").pace(e.behindTargetMs)
+                else if (e.goalMs > 0) line.append("\nالهدف ${formatTime(e.goalMs)}")
+                val done = when {
+                    s.targetLengths > 0 -> e.lengths.toFloat() / s.targetLengths
+                    e.goalMs > 0 -> e.totalElapsed(now).toFloat() / e.goalMs
+                    else -> e.distance % 100 / 100f
                 }
-                show(title, formatTime(e.stepElapsed(now)), lengths + target, totals, source ?: "الزر: وصلت · مرتين: توقف")
+                show(
+                    title, formatTime(e.stepElapsed(now)), line, totals, source ?: "الزر: وصلت · مرتين: توقف",
+                    if (workout.goalSec > 0) Tone.of(workout) else Tone.of(s.zone), done,
+                )
             }
             is Step.Rest -> {
                 val time = if (s.durationMs > 0) e.restLeft(now) + 999 else e.stepElapsed(now)
@@ -284,19 +305,23 @@ class SwimActivity : ComponentActivity() {
                 }.orEmpty()
                 show(
                     if (e.isCountdown) "وجد راسك" else "راحة", formatTime(time), next,
-                    e.lastRep?.let(::describe) ?: "", "الزر: نطلق · مرتين: توقف", rest = true,
+                    e.lastRep?.let(::describe) ?: "", "مرتين: توقف",
+                    Tone.REST, if (s.durationMs > 0) e.restLeft(now).toFloat() / s.durationMs else 1f,
                 )
             }
         }
         if (now < explainUntil) ui.hint.text = "خلي صبعك ثابت"
     }
 
-    private fun pace(behindMs: Long?): String {
-        val seconds = (behindMs ?: return "") / 1000
-        return when {
-            abs(seconds) < 1 -> " · فالوقت"
-            seconds > 0 -> " · متأخر ${seconds}ث"
-            else -> " · سابق ${-seconds}ث"
+    private fun SpannableStringBuilder.colored(text: String, color: Int) =
+        append(text, ForegroundColorSpan(getColor(color)), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+    private fun SpannableStringBuilder.pace(behindMs: Long?) {
+        val seconds = (behindMs ?: return) / 1000
+        when {
+            abs(seconds) < 1 -> colored(" · فالوقت", R.color.ahead)
+            seconds > 0 -> colored(" · متأخر ${seconds}ث", R.color.behind)
+            else -> colored(" · سابق ${-seconds}ث", R.color.ahead)
         }
     }
 
@@ -309,17 +334,31 @@ class SwimActivity : ComponentActivity() {
     private fun renderSummary(r: SwimResult) = show(
         "تبارك الله عليك",
         "${r.distance} م",
-        "${formatTime(r.durationMs)} · ${formatTime(r.paceMsPer100)} لكل 100م",
-        if (r.avgHr > 0) "♥ متوسط ${r.avgHr} · أقصى ${r.maxHr}" else "",
+        SpannableStringBuilder().colored(formatTime(r.durationMs), R.color.time)
+            .append(" · ").colored("${formatTime(r.paceMsPer100)} لكل 100م", R.color.distance),
+        SpannableStringBuilder().apply {
+            if (r.avgHr > 0) colored("♥ متوسط ${r.avgHr} · أقصى ${r.maxHr}", R.color.heart)
+        },
         if (r.distance > 0) "النتيجة غادية للتليفون" else "ما تحسب حتى طول، ما تسجل والو",
+        Tone.DONE, 1f,
     )
 
-    private fun show(title: String, big: String, line1: String, line2: String, hint: String, rest: Boolean = false) {
-        val color = getColor(if (rest) R.color.rest else R.color.brand)
+    /** [button] draws the big word as something to tap. */
+    private fun show(
+        title: String, big: String, line1: CharSequence, line2: CharSequence, hint: String,
+        tone: Tone, progress: Float, button: Boolean = false,
+    ) {
+        ui.ring.show(if (ambient || ui.menu.visibility == View.VISIBLE) null else tone, progress)
         ui.title.text = title
-        ui.title.setTextColor(color)
+        ui.title.setTextColor(tone.text)
         ui.big.text = big
-        ui.big.setTextColor(if (rest) color else getColor(R.color.text))
+        ui.big.setTextColor(if (button) Tone.INK else if (tone == Tone.REST) tone.text else getColor(R.color.text))
+        if (button != (ui.big.background != null)) {
+            ui.big.background = if (button) tone.button(this) else null
+            val density = resources.displayMetrics.density
+            val side = if (button) (30 * density).toInt() else 0
+            ui.big.setPadding(side, 0, side, if (button) (4 * density).toInt() else 0)
+        }
         ui.line1.text = line1
         ui.line2.text = line2
         ui.hint.text = hint

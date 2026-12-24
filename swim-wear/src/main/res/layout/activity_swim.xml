@@ -20,7 +20,8 @@
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="1"
-            android:maxWidth="112dp"
+            android:maxWidth="118dp"
+            android:textStyle="bold"
             android:textColor="@color/brand"
             android:textSize="14sp" />
 
@@ -81,7 +82,7 @@
             <TextView android:id="@+id/menuTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="@color/text_dim" android:textSize="13sp" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
                 <TextView android:id="@+id/menuPause" style="@style/WatchTile" android:layout_marginEnd="6dp" />
-                <TextView android:id="@+id/menuFinish" style="@style/WatchTile" android:textColor="@color/danger" />
+                <TextView android:id="@+id/menuFinish" style="@style/WatchTile" />
             </LinearLayout>
             <TextView android:id="@+id/menuBack" style="@style/WatchButton" android:text="رجع للسباحة" />
             <TextView android:id="@+id/menuUndo" style="@style/WatchButton" android:text="باقي ما وصلتش" />
@@ -89,7 +90,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <com.remote.swim.wear.HoldRing
+    <com.remote.swim.wear.EdgeRing
         android:id="@+id/ring"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />

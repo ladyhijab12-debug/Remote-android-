@@ -26,9 +26,10 @@ import kotlin.math.hypot
 /**
  * Ready screen, live screen and summary.
  *
- * During a workout the button is the control: once for "arrived" or "go", three times for the menu.
- * Galaxy watches report no long presses of a button, so quick presses have to do. Touches are ignored
+ * During a workout the button is the control: once for "arrived" or "go", twice for the menu.
+ * Galaxy watches report no long presses of a button, so repeated presses have to do. Touches are ignored
  * because water makes them too; only a finger that rests on one spot opens the menu.
+ * A paused workout is not locked: it shows the menu until the swimmer goes on or ends it.
  */
 class SwimActivity : ComponentActivity() {
     private lateinit var ui: ActivitySwimBinding
@@ -51,8 +52,15 @@ class SwimActivity : ComponentActivity() {
 
     private var holdX = 0f
     private var holdY = 0f
-    private val holdDone = Runnable { showMenu() }
-    private val hideMenu = Runnable { ui.menu.visibility = View.GONE }
+    private val holdDone = Runnable {
+        ui.ring.stop()
+        showMenu()
+    }
+
+    /** Until then a touch gets the answer how to reach the menu. */
+    private var explainUntil = 0L
+    private var menuSince = 0L
+    private val hideMenu = Runnable { closeMenu() }
     private val refresh = object : Runnable {
         override fun run() {
             render()
@@ -80,28 +88,31 @@ class SwimActivity : ComponentActivity() {
         workout = plan.workouts.getOrNull(index) ?: if (index == HALF_HOUR) Workout.HALF_HOUR else Workout.FREE
 
         ui.live.setOnClickListener { onTap() }
-        ui.menuBack.setOnClickListener { hideMenu.run() }
+        ui.menuBack.setOnClickListener { closeMenu() }
         ui.menuPause.setOnClickListener {
-            val now = SystemClock.elapsedRealtime()
-            SwimService.engine?.let { if (it.isPaused) it.resume(now) else it.pause(now) }
-            hideMenu.run()
+            val e = SwimService.engine
+            if (e?.isPaused == false) {
+                e.pause(SystemClock.elapsedRealtime())
+                showMenu()
+            } else {
+                goOn()
+            }
         }
         ui.menuUndo.setOnClickListener {
             SwimService.engine?.undo()
-            hideMenu.run()
+            goOn()
         }
         ui.menuLock.setOnClickListener {
             store.swimLock = !store.swimLock
-            hideMenu.run()
+            showMenu()
         }
         ui.menuFinish.setOnClickListener {
             if (ui.menuFinish.text == FINISH) {
                 ui.menuFinish.text = FINISH_SURE
-                handler.removeCallbacks(hideMenu)
-                handler.postDelayed(hideMenu, MENU_MS)
+                closeMenuLater()
             } else {
                 SwimService.engine?.finish(SystemClock.elapsedRealtime())
-                hideMenu.run()
+                closeMenu()
             }
         }
     }
@@ -111,13 +122,15 @@ class SwimActivity : ComponentActivity() {
         SwimService.screenVisible = true
         idleSince = SystemClock.elapsedRealtime()
         handler.post(refresh)
+        if (SwimService.engine?.isPaused == true) showMenu()
     }
 
     override fun onStop() {
         SwimService.screenVisible = false
         handler.removeCallbacksAndMessages(null)
         if (presses > 0) settlePresses.run()
-        hideMenu.run()
+        ui.ring.stop()
+        closeMenu()
         super.onStop()
     }
 
@@ -130,7 +143,9 @@ class SwimActivity : ComponentActivity() {
         if (keyCode !in BUTTONS) return super.onKeyDown(keyCode, event)
         if (event.repeatCount > 0) return true
         when {
-            ui.menu.visibility == View.VISIBLE -> hideMenu.run()
+            // One press too many must not close the menu that the presses just opened.
+            ui.menu.visibility == View.VISIBLE ->
+                if (SystemClock.elapsedRealtime() - menuSince > PRESS_GAP_MS) goOn()
             // Before the start and after the end the back button means "back".
             SwimService.engine == null -> if (keyCode == KeyEvent.KEYCODE_BACK) finish() else onTap()
             else -> countPress()
@@ -149,8 +164,7 @@ class SwimActivity : ComponentActivity() {
     }
 
     private fun onSinglePress(at: Long) {
-        val e = SwimService.engine ?: return
-        if (e.isPaused) e.resume(SystemClock.elapsedRealtime()) else e.press(at)
+        SwimService.engine?.press(at)
         render()
     }
 
@@ -161,15 +175,22 @@ class SwimActivity : ComponentActivity() {
             MotionEvent.ACTION_DOWN -> {
                 holdX = event.x
                 holdY = event.y
-                handler.postDelayed(holdDone, if (store.swimLock) LOCKED_HOLD_MS else HOLD_MS)
+                val hold = if (store.swimLock) LOCKED_HOLD_MS else HOLD_MS
+                handler.postDelayed(holdDone, hold)
+                ui.ring.start(hold)
+                explainUntil = SystemClock.elapsedRealtime() + EXPLAIN_MS
+                render()
             }
             MotionEvent.ACTION_MOVE ->
-                if (hypot(event.x - holdX, event.y - holdY) > HOLD_SLOP_DP * resources.displayMetrics.density) {
-                    handler.removeCallbacks(holdDone)
-                }
-            else -> handler.removeCallbacks(holdDone)
+                if (hypot(event.x - holdX, event.y - holdY) > HOLD_SLOP_DP * resources.displayMetrics.density) stopHold()
+            else -> stopHold()
         }
         return true
+    }
+
+    private fun stopHold() {
+        handler.removeCallbacks(holdDone)
+        ui.ring.stop()
     }
 
     private fun onTap() {
@@ -187,21 +208,40 @@ class SwimActivity : ComponentActivity() {
 
     private fun showMenu() {
         val e = SwimService.engine ?: return
+        val done = "${e.distance} م · ${formatTime(e.totalElapsed(SystemClock.elapsedRealtime()))}"
+        ui.menuTitle.text = if (e.isPaused) "موقوفة\n$done" else done
         ui.menuPause.text = if (e.isPaused) "كمّل" else "وقفة"
+        ui.menuBack.visibility = if (e.isPaused) View.GONE else View.VISIBLE
         ui.menuUndo.visibility = if (e.canUndo) View.VISIBLE else View.GONE
         ui.menuLock.text = if (store.swimLock) "حيد القفل" else "شعل القفل"
         ui.menuFinish.text = FINISH
         ui.menu.scrollTo(0, 0)
+        if (ui.menu.visibility != View.VISIBLE) menuSince = SystemClock.elapsedRealtime()
         ui.menu.visibility = View.VISIBLE
+        closeMenuLater()
+    }
+
+    private fun closeMenuLater() {
         handler.removeCallbacks(hideMenu)
-        handler.postDelayed(hideMenu, MENU_MS)
+        if (SwimService.engine?.isPaused == false) handler.postDelayed(hideMenu, MENU_MS)
+    }
+
+    private fun closeMenu() {
+        handler.removeCallbacks(hideMenu)
+        ui.menu.visibility = View.GONE
+    }
+
+    private fun goOn() {
+        SwimService.engine?.resume(SystemClock.elapsedRealtime())
+        closeMenu()
     }
 
     private fun render() {
         val e = SwimService.engine
         val result = SwimService.lastResult
         val now = SystemClock.elapsedRealtime()
-        if (e != null) idleSince = now
+        if (e == null) closeMenu()
+        if (e?.isPaused == false) idleSince = now
         // With the screen off the watch delivers lengths minutes late, too late for the rest timer.
         if (now - idleSince < IDLE_SCREEN_MS) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -210,7 +250,7 @@ class SwimActivity : ComponentActivity() {
             result != null -> renderSummary(result)
             else -> show(
                 workout.name, "ابدا", if (workout.isFree) "مسبح ${plan.pool} م" else "${workout.totalDistance(plan.pool)} م",
-                workout.focus, "قيس الشاشة: 5 ثواني وتبدا",
+                workout.focus, "قيس الشاشة باش تبدا\nباش توقف: الزر مرتين",
             )
         }
     }
@@ -223,7 +263,7 @@ class SwimActivity : ComponentActivity() {
         val source = when (SwimService.sensors) {
             SwimService.Sensors.STARTING -> "كنشعلو الحساسات…"
             SwimService.Sensors.AUTO -> null
-            SwimService.Sensors.MANUAL -> "احسب بالزر · 3 مرات: القائمة"
+            SwimService.Sensors.MANUAL -> "احسب بالزر · مرتين: توقف"
             SwimService.Sensors.LOST -> "الحساس وقف، كمّل بالزر"
         }
         when (val s = e.step) {
@@ -235,7 +275,7 @@ class SwimActivity : ComponentActivity() {
                     e.goalMs > 0 -> "\nالهدف ${formatTime(e.goalMs)}"
                     else -> ""
                 }
-                show(title, formatTime(e.stepElapsed(now)), lengths + target, totals, source ?: "الزر: وصلت · 3 مرات: القائمة")
+                show(title, formatTime(e.stepElapsed(now)), lengths + target, totals, source ?: "الزر: وصلت · مرتين: توقف")
             }
             is Step.Rest -> {
                 val time = if (s.durationMs > 0) e.restLeft(now) + 999 else e.stepElapsed(now)
@@ -244,12 +284,11 @@ class SwimActivity : ComponentActivity() {
                 }.orEmpty()
                 show(
                     if (e.isCountdown) "وجد راسك" else "راحة", formatTime(time), next,
-                    e.lastRep?.let(::describe) ?: "", "الزر: نطلق دابا", rest = true,
+                    e.lastRep?.let(::describe) ?: "", "الزر: نطلق · مرتين: توقف", rest = true,
                 )
             }
         }
-        if (e.isPaused) ui.title.text = "موقوفة"
-        if (e.isPaused) ui.hint.text = "الزر: كمّل"
+        if (now < explainUntil) ui.hint.text = "خلي صبعك ثابت"
     }
 
     private fun pace(behindMs: Long?): String {
@@ -294,17 +333,18 @@ class SwimActivity : ComponentActivity() {
         const val EXTRA_INDEX = "index"
         const val FREE = -1
         const val HALF_HOUR = -2
-        const val LOCKED_HOLD_MS = 2500L
+        const val LOCKED_HOLD_MS = 1500L
         private const val HOLD_MS = 600L
         private const val HOLD_SLOP_DP = 20
-        private const val MENU_PRESSES = 3
-        private const val PRESS_GAP_MS = 700L
+        private const val MENU_PRESSES = 2
+        private const val PRESS_GAP_MS = 1000L
+        private const val EXPLAIN_MS = 3000L
         private const val MENU_MS = 10_000L
         private const val SUMMARY_MIN_MS = 5000L
         const val IDLE_SCREEN_MS = 5 * 60_000L
         private const val WEAR_LIBRARY = "com.google.android.wearable"
-        private const val FINISH = "سالي الحصة"
-        private const val FINISH_SURE = "متأكد؟ ورك مرة أخرى"
+        private const val FINISH = "سالي"
+        private const val FINISH_SURE = "متأكد؟\nعاود ورك"
         private val BUTTONS = setOf(
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_STEM_1, KeyEvent.KEYCODE_STEM_2, KeyEvent.KEYCODE_STEM_3,
         )

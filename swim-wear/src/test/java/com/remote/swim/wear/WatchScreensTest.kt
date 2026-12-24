@@ -103,7 +103,7 @@ class WatchScreensTest {
         service.destroy()
     }
 
-    @Test fun waterDoesNothingButThreePressesOpenTheMenu() {
+    @Test fun waterDoesNothingButTwoPressesOpenTheMenu() {
         val (controller, service) = startWorkout()
         val activity = controller.get()
         val e = SwimService.engine!!
@@ -119,7 +119,7 @@ class WatchScreensTest {
         assertEquals(View.GONE, menu.visibility)
         assertTrue(e.step is com.remote.swim.core.Step.Swim)
 
-        activity.back(); activity.back(); activity.back()
+        activity.back(); activity.back()
         assertEquals(View.VISIBLE, menu.visibility)
         activity.shoot("watch-menu")
         assertEquals("the presses must not count as arriving", 0, e.distance)
@@ -183,6 +183,81 @@ class WatchScreensTest {
         advance(10)
         assertNull(shadowOf(app).nextStartedActivity)
         assertNotNull("the workout itself goes on", SwimService.engine)
+        service.destroy()
+    }
+
+    @Test fun oneMorePressDoesNotCloseTheMenuAgain() {
+        val (controller, service) = startWorkout()
+        val activity = controller.get()
+        advance(20)
+        repeat(4) { activity.back() }
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.menu).visibility)
+        advance(2)
+        activity.back()
+        assertEquals("later the button closes it", View.GONE, activity.findViewById<View>(R.id.menu).visibility)
+        service.destroy()
+    }
+
+    @Test fun twoSlowPressesOpenTheMenu() {
+        val (controller, service) = startWorkout()
+        val activity = controller.get()
+        advance(20)
+        activity.back()
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(800))
+        activity.back()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.menu).visibility)
+        assertEquals(0, SwimService.engine!!.distance)
+        service.destroy()
+    }
+
+    @Test fun aTouchTellsHowToGetToTheMenu() {
+        val (controller, service) = startWorkout()
+        val activity = controller.get()
+        advance(20)
+        activity.touch(MotionEvent.ACTION_DOWN)
+        advance(1)
+        assertTrue(activity.text(R.id.hint), activity.text(R.id.hint).contains("خلي صبعك"))
+        activity.shoot("watch-hold")
+        activity.touch(MotionEvent.ACTION_UP)
+        assertEquals(View.GONE, activity.findViewById<View>(R.id.menu).visibility)
+        advance(4)
+        assertFalse(activity.text(R.id.hint).contains("خلي صبعك"))
+        service.destroy()
+    }
+
+    @Test fun aPausedWorkoutWaitsAndLetsTheWatchGo() {
+        val (controller, service) = startWorkout()
+        val activity = controller.get()
+        val e = SwimService.engine!!
+        advance(20)
+        repeat(2) { activity.back() }
+        activity.findViewById<View>(R.id.menuPause).performClick()
+        assertTrue(e.isPaused)
+        val menu = activity.findViewById<View>(R.id.menu)
+        val before = e.stepElapsed(SystemClock.elapsedRealtime())
+        advance(30)
+        assertEquals("going on and ending stay at hand", View.VISIBLE, menu.visibility)
+        assertEquals(before, e.stepElapsed(SystemClock.elapsedRealtime()))
+        activity.shoot("watch-paused")
+
+        drainActivities()
+        controller.pause().stop()
+        advance(10)
+        assertNull("a paused workout must not pull the swimmer back", shadowOf(app).nextStartedActivity)
+        controller.start().resume()
+        advance(1)
+        assertEquals(View.VISIBLE, menu.visibility)
+        activity.back()
+        assertFalse(e.isPaused)
+        assertEquals(View.GONE, menu.visibility)
+
+        // And the short way to the end: menu, end, sure.
+        advance(5)
+        repeat(2) { activity.back() }
+        repeat(2) { activity.findViewById<View>(R.id.menuFinish).performClick() }
+        advance(1)
+        assertNull(SwimService.engine)
+        assertEquals("تبارك الله عليك", activity.text(R.id.title))
         service.destroy()
     }
 

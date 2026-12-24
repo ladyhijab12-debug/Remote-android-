@@ -14,8 +14,8 @@ android {
         minSdk = 30
         // From 34 on, waking the screen needs a permission that only adb can grant.
         targetSdk = 33
-        versionCode = 1002
-        versionName = "2.0"
+        versionCode = 1003
+        versionName = "2.1"
     }
 
     signingConfigs {

@@ -122,7 +122,7 @@ class SwimService : Service() {
                 progress = state
                 progressAt = now
             }
-            guard.check(now, screenVisible, wanted = store.swimLock && now - progressAt < FORGOTTEN_MS)
+            guard.check(now, screenVisible, wanted = store.swimLock && !e.isPaused && now - progressAt < FORGOTTEN_MS)
             delay(200)
         }
         guard.release()

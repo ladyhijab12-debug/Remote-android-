@@ -75,14 +75,22 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="22dp"
-            android:paddingTop="28dp"
+            android:paddingTop="24dp"
             android:paddingBottom="44dp">
 
+            <TextView android:id="@+id/menuTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="@color/text_dim" android:textSize="13sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+                <TextView android:id="@+id/menuPause" style="@style/WatchTile" android:layout_marginEnd="6dp" />
+                <TextView android:id="@+id/menuFinish" style="@style/WatchTile" android:textColor="@color/danger" />
+            </LinearLayout>
             <TextView android:id="@+id/menuBack" style="@style/WatchButton" android:text="رجع للسباحة" />
-            <TextView android:id="@+id/menuPause" style="@style/WatchButton" />
             <TextView android:id="@+id/menuUndo" style="@style/WatchButton" android:text="باقي ما وصلتش" />
-            <TextView android:id="@+id/menuFinish" style="@style/WatchButton" android:textColor="@color/danger" />
             <TextView android:id="@+id/menuLock" style="@style/WatchButton" />
         </LinearLayout>
     </ScrollView>
+
+    <com.remote.swim.wear.HoldRing
+        android:id="@+id/ring"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </FrameLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Cheques" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">#00A862</item>
+        <item name="colorAccent">#00A862</item>
+        <item name="android:statusBarColor">#00A862</item>
+        <!-- The page fills the window under the bars only from Android 15 on; keep the old layout. -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="35">true</item>
+    </style>
+</resources>

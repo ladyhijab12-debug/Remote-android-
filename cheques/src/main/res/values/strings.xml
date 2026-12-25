@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">دفتر الشيكات</string>
+    <string name="locked">الدفتر مقفول</string>
+    <string name="unlock">حل الدفتر</string>
+    <string name="unlock_hint">استعمل البصمة ولا الكود ديال التيليفون</string>
+    <string name="no_lock">التيليفون ديالك ما فيهش قفل. دير البصمة ولا الكود من إعدادات التيليفون، ومن بعد عاود حل الدفتر.</string>
+    <string name="key_title">ساروت Claude (API key)</string>
+    <string name="key_message">خاصك ساروت من console.anthropic.com باش Claude يقرا التصاور. القراية بالفلوس على الحساب ديالك تما. الساروت كيتحفظ مشفر فهاد التيليفون، وما كيمشي غير لـ Claude.</string>
+    <string name="key_saved">كاين ساروت محفوظ</string>
+    <string name="key_bad">الساروت خاصو يبدا بـ sk-ant-</string>
+    <string name="save">حفظ</string>
+    <string name="remove">مسح الساروت</string>
+    <string name="cancel">لغي</string>
+    <string name="camera">صوّر دابا</string>
+    <string name="gallery">ختار من التصاور</string>
+</resources>

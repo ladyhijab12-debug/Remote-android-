@@ -42,3 +42,16 @@
 - `protocol/CertificateManager.kt` — generates the client certificate once (BouncyCastle) and keeps it in app storage, so the TV stays paired.
 - `protocol/SamsungClient.kt` — Samsung Tizen WebSocket API (wss 8002, falls back to ws 8001); the TV asks the user to allow the app once and returns a token that is saved for later. Samsung TVs are discovered with SSDP.
 - `app/src/test/.../FakeTvTest.kt`, `FakeSamsungTest.kt` — run pairing and remote sessions against simulated TVs.
+
+---
+
+# دفتر الشيكات (`cheques/`)
+
+تطبيق بوحدو، منفصل على الريموت: كتصوّر الشيكات، Claude كيقرا الاسم والمبلغ والتاريخ والرقم، كتراجعهم وكتحفظهم، والتطبيق كيجمع المبالغ بالاسم وبالشهر.
+
+- كيتحل بالبصمة ولا الكود ديال التيليفون، وما كيخليش تصوير الشاشة.
+- الشيكات والـ API key مشفرين فالتيليفون (Android Keystore) وما كيمشيوش فالنسخ الاحتياطي ديال Google.
+- الأنترنيت كيتستعمل غير باش تمشي التصويرة لـ Claude API، بالساروت ديالك.
+- نسخة احتياطية: «هبّط لـ Excel» و«رجّع من ملف». الملف ما مشفرش.
+
+How it works: `assets/index.html` is the whole interface, with no network access; `MainActivity` holds the lock and the `Phone` bridge; `SecureFile` encrypts; `ChequeReader` calls the Claude API. CI builds it **unsigned**. Sign it with the owner's private key, which must never be committed: Android accepts an update only with the same key.

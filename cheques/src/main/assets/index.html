@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دفتر الشيكات</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eefaf3);--soft:light-dark(#eafaf2,#10261b);--line:light-dark(#c9ddd2,#2b4a3a);--mute:light-dark(#4b5a52,#a6bdb1);--green:#00a862;--bad:light-dark(#b3261e,#ffb4a9);--badbg:light-dark(#fdecea,#3a1613)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+.band{padding:28px max(5vw,16px)}.band>*{max-width:1160px;margin-inline:auto}
+header.band{padding-block:16px}header.band{display:flex;justify-content:space-between;align-items:center;gap:12px}header.band>*{margin:0}
+h1{font-size:32px;line-height:1.15;margin:0;font-weight:700}h2{font-size:22px;margin:0 auto 12px}
+p{margin:0}
+#sum{background:var(--green);color:#0b0b10}
+#total{font-size:clamp(44px,13vw,96px);line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}
+#facts{font-size:18px;font-weight:500}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#sum .row{margin-top:18px}
+button,.btn{font:inherit;font-weight:500;min-height:46px;padding:8px 18px;border:1.5px solid var(--ink);border-radius:8px;background:transparent;color:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.main{background:#0b0b10;color:#fff;border-color:#0b0b10}
+.save{background:var(--green);color:#0b0b10;border-color:var(--green)}
+#sum button,#sum .btn{border-color:#0b0b10}
+.btn:has(:disabled),button:disabled{opacity:.5;cursor:default}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+:focus-visible,.btn:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+input{font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;min-height:46px;width:100%;padding:8px 12px}
+#msg{margin-top:14px;font-weight:500;min-height:1.6em}
+#review,#copy{background:var(--soft)}#copy .row{margin-top:14px}
+.d{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.d label{display:grid;gap:4px;font-size:14px;color:var(--mute)}.d label input{font-size:16px;color:var(--ink)}
+.d input.no{border-color:var(--bad)}
+.d .w,.d .row{grid-column:1/-1}.w{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px}
+#two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px 48px}
+.b{margin-bottom:14px}.b div:first-child{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.b i{display:block;height:14px;background:var(--green);border-radius:3px;min-width:4px}.b small{color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:12px 8px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--mute);font-weight:500}td.a{font-weight:700;white-space:nowrap}
+td .row{gap:6px;flex-wrap:nowrap}td button{min-height:44px;padding:4px 12px;border-color:var(--line)}
+#tools{margin-bottom:12px}#tools input{flex:1 1 220px}
+#toast{position:fixed;inset-inline:16px;bottom:16px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#toast button{border-color:var(--bg)}
+bdi{font-variant-numeric:tabular-nums}
+@media(max-width:640px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;padding:12px 0;border-bottom:1px solid var(--line)}td{border:0;padding:3px 0}td.a{text-align:end}td:last-child{grid-column:1/-1;padding-top:8px}td:nth-child(4){text-align:end;color:var(--mute)}td:nth-child(4)::before{content:"رقم "}}
+</style>
+</head>
+<body>
+<header class="band"><h1>دفتر الشيكات</h1><button id="key">ساروت Claude</button></header>
+<section id="sum" class="band">
+  <p>المجموع ديال الشيكات كاملين</p>
+  <p id="total"><bdi>…</bdi></p>
+  <p id="facts"></p>
+  <div class="row">
+    <label class="btn main">صوّر ولا ختار التصاور<input id="pics" type="file" accept="image/*" multiple disabled></label>
+    <button id="add">زيد شيك بيدك</button>
+    <button id="stop" hidden>وقف القراية</button>
+  </div>
+  <p id="msg" role="status">كنحل الدفتر…</p>
+</section>
+<section id="review" class="band" hidden>
+  <h2>راجع قبل ما تحفظ</h2>
+  <div id="drafts"></div>
+  <div class="row"><button id="saveall" class="save">حفظ</button><button id="dropall">لغي</button></div>
+</section>
+<section id="groups" class="band" hidden><div id="two">
+  <div><h2>شحال عند كل واحد</h2><div id="names"></div></div>
+  <div><h2>شحال فكل شهر</h2><div id="months"></div></div>
+</div></section>
+<section class="band">
+  <h2>الشيكات</h2>
+  <div id="tools" class="row" hidden><input id="q" type="search" aria-label="قلب" placeholder="قلب بالاسم، الرقم ولا التاريخ"></div>
+  <p id="found" hidden></p>
+  <p id="empty">مازال ما كاين حتى شيك. صوّر الشيكات (حتى لـ 4 فتصويرة وحدة) وغادي يتقراو بوحدهم.</p>
+  <table id="tb" hidden><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th><th>رقم الشيك</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<section id="copy" class="band">
+  <h2>نسخة احتياطية</h2>
+  <p>الشيكات محفوظين غير فهاد التيليفون. إلا ضاع ولا مسحتي التطبيق كيضيعو. هبّط نسخة من وقت لوقت وخبيها فبلاصة مأمنة، حيت الملف ما مشفرش.</p>
+  <div class="row"><button id="csv" disabled>هبّط لـ Excel</button><label class="btn">رجّع من ملف<input id="back" type="file" accept="text/csv" multiple></label></div>
+</section>
+<div id="toast" hidden><span>تمسح الشيك</span><button id="undo">رجعو</button></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=n=>'<bdi dir="ltr">'+n.toLocaleString('en-US',{maximumFractionDigits:2})+'</bdi> درهم';
+const day=d=>d.split('-').reverse().join('/');
+const MON=['يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت','شتنبر','أكتوبر','نونبر','دجنبر'];
+const key=s=>s.trim().replace(/\s+/g,' ').toUpperCase();
+// Work in cents so that many amounts add up exactly
+const sum=l=>l.reduce((t,c)=>t+Math.round(c.amount*100),0)/100;
+const realDate=s=>{if(!/^\d{4}-\d\d-\d\d$/.test(s||''))return false;const [y,m,d]=s.split('-').map(Number),t=new Date(y,m-1,d);return t.getMonth()===m-1&&t.getDate()===d};
+let list=[],drafts=[],col=null,sample=null,dl=null,ready=false,ctl=null,seq=0,gone=null,toastT;
+const say=t=>$('msg').textContent=t;
+
+const FIELD={name:'الاسم',number:'الرقم',amount:'المبلغ',date:'التاريخ'};
+
+function toDraft(r){
+  const num=v=>v!=null&&isFinite(v)&&+v>0?+v:null,f=num(r.amount_figures),w=num(r.amount_words),notes=[];
+  if(f&&w&&f!==w)notes.push(`المبلغ بالأرقام ${f} وبالحروف ${w} ما متطابقينش`);
+  const u=(Array.isArray(r.unsure)?r.unsure:[]).map(x=>FIELD[x]).filter(Boolean);
+  if(u.length)notes.push('ما متأكدش من: '+u.join('، '));
+  return {k:++seq,name:String(r.name??''),amount:String(f??w??''),date:realDate(r.date)?r.date:'',no:String(r.number??''),note:notes.join('. ')};
+}
+function dup(d){
+  const n=d.no.trim();if(!n)return '';
+  if(list.some(c=>c.id!==d.id&&c.no===n&&key(c.name)===key(d.name)))return 'هاد الشيك ديجا مسجل فالدفتر، بنفس الاسم والرقم';
+  return drafts.some(x=>x.k<d.k&&x.no.trim()===n&&key(x.name)===key(d.name))?'هاد الشيك معاود هنا جوج مرات':'';
+}
+function drawDrafts(){
+  $('review').hidden=!drafts.length;
+  $('drafts').innerHTML=drafts.map(d=>{const w=[d.note,dup(d)].filter(Boolean).join('. ');
+    const f=(p,l,t,x='')=>`<label>${l}<input id="${p}-${d.k}" data-k="${d.k}" data-p="${p}" type="${t}" value="${esc(d[p])}" ${x}></label>`;
+    return `<div class="d">${w?`<p class="w">${esc(w)}</p>`:''}${f('name','الاسم','text')}${f('amount','المبلغ بالدرهم','number','min="0" step="0.01" inputmode="decimal"')}${f('date','التاريخ','date')}${f('no','رقم الشيك','text','inputmode="numeric"')}<div class="row"><button data-drop="${d.k}">حيّد هادا</button></div></div>`}).join('');
+  $('saveall').textContent=drafts.length>1?`حفظ ${drafts.length} شيكات`:'حفظ الشيك';
+}
+function bars(m){
+  const e=[...m.values()],max=Math.max(...e.map(x=>x.t));
+  return e.map(x=>`<div class="b"><div><span>${esc(x.n)}</span><b>${fmt(x.t)}</b></div><i style="width:${x.t/max*100}%"></i><small>عدد الشيكات: ${x.c}</small></div>`).join('');
+}
+function group(kf,nf){
+  const m=new Map();
+  for(const c of list){const k=kf(c);(m.get(k)||m.set(k,{n:nf(c),l:[]}).get(k)).l.push(c)}
+  for(const g of m.values()){g.t=sum(g.l);g.c=g.l.length}
+  return m;
+}
+const shown=()=>{const q=key($('q').value);return list.filter(c=>key([c.name,c.no,day(c.date),c.amount].join(' ')).includes(q))};
+function drawRows(){
+  const l=shown(),q=$('q').value.trim();
+  $('found').hidden=!q;$('found').innerHTML=`لقينا ${l.length}، المجموع ديالهم ${fmt(sum(l))}`;
+  $('rows').innerHTML=l.map(c=>`<tr><td>${esc(c.name)}</td><td class="a">${fmt(c.amount)}</td><td><bdi dir="ltr">${esc(day(c.date))}</bdi></td><td>${esc(c.no||'—')}</td><td><div class="row"><button data-edit="${esc(c.id)}">بدّل</button><button data-del="${esc(c.id)}">مسح</button></div></td></tr>`).join('');
+}
+function draw(){
+  const has=list.length>0;
+  $('total').innerHTML=fmt(sum(list));
+  const names=group(c=>key(c.name),c=>c.name);
+  $('facts').textContent=has?`عدد الشيكات: ${list.length}، عدد الأسماء: ${names.size}`:'';
+  $('groups').hidden=$('tools').hidden=$('tb').hidden=!has;$('csv').disabled=!has;$('empty').hidden=has;
+  if(has){
+    $('names').innerHTML=bars(new Map([...names].sort((a,b)=>b[1].t-a[1].t)));
+    $('months').innerHTML=bars(group(c=>c.date.slice(0,7),c=>MON[+c.date.slice(5,7)-1]+' '+c.date.slice(0,4)));
+  }
+  drawRows();
+}
+const WHY={no_key:'خاصك تحط ساروت Claude الأول. ضغط على "ساروت Claude" لفوق.',bad_key:'الساروت ديال Claude ما خدامش. بدلو من "ساروت Claude" لفوق.',no_credit:'سالا الرصيد فالحساب ديالك ديال Claude Console. زيد الرصيد وعاود.',rate_limited:'وصلتي للحد ديال الاستعمال دابا. تسنى شوية وعاود.',offline:'ما كاينش الأنترنيت. عاود من بعد، ولا زيد الشيك بيدك.',busy:'Claude مشغول دابا. عاود من بعد شوية.',rejected:'Claude ما قبلش الطلب. شوف الرصيد ديالك فـ Claude Console، ولا زيد الشيك بيدك.',image_rejected:'هاد التصويرة ما تحلاتش. جرب تصويرة أخرى.'};
+const STOP=['no_key','bad_key','no_credit','rate_limited','offline','rejected'];
+$('pics').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length||!sample)return;
+  ctl=new AbortController();$('stop').hidden=false;$('pics').disabled=true;
+  let n=0,bad='';
+  for(let i=0;i<files.length;i++){
+    say(`كنقرا التصويرة ${i+1} من ${files.length}… تقدر تاخد دقيقة`);
+    try{
+      const r=await sample(files[i],ctl.signal);
+      const got=(Array.isArray(r)?r:[]).filter(x=>x&&typeof x==='object').map(toDraft);
+      n+=got.length;drafts.push(...got);keep();drawDrafts();
+    }catch(x){
+      if(x.code==='cancelled'){bad='وقفات القراية.';break}
+      bad=WHY[x.code]||`التصويرة ${i+1} ما تقراتش. عاود جربها.`;
+      if(STOP.includes(x.code))break;
+    }
+  }
+  $('stop').hidden=true;$('pics').disabled=false;
+  say([n?`تقراو ${n} ديال الشيكات. راجعهم لتحت ومن بعد حفظهم.`:bad?'':'ما لقيت حتى شيك فالتصويرة.',bad].filter(Boolean).join(' '));
+  if(n)$('review').scrollIntoView({block:'start'});
+};
+$('stop').onclick=()=>ctl?.abort();
+$('add').onclick=()=>{drafts.push({k:++seq,name:'',amount:'',date:'',no:'',note:''});keep();drawDrafts();$('name-'+seq).focus()};
+$('drafts').oninput=e=>{const d=drafts.find(x=>x.k==e.target.dataset.k);if(d){d[e.target.dataset.p]=e.target.value;e.target.classList.remove('no');keep()}};
+$('drafts').onclick=e=>{const k=e.target.dataset.drop;if(k){drafts=drafts.filter(x=>x.k!=k);keep();drawDrafts()}};
+$('dropall').onclick=()=>{drafts=[];keep();drawDrafts();say('')};
+$('saveall').onclick=async()=>{
+  if(!col||!ready)return say('الدفتر مازال ما تحلش، ما يمكنش نحفظ دابا.');
+  let first=null;
+  for(const d of drafts)for(const [p,ok] of [['name',d.name.trim()],['amount',+d.amount>0],['date',realDate(d.date)]])if(!ok){const el=$(p+'-'+d.k);el.classList.add('no');first??=el}
+  if(first){first.focus();return say('كمّل الاسم والمبلغ والتاريخ فالخانات الحمرين.')}
+  $('saveall').disabled=true;let n=0;
+  try{
+    for(const d of [...drafts]){
+      const o={name:d.name.trim().replace(/\s+/g,' '),amount:Math.round(+d.amount*100)/100,date:d.date,no:d.no.trim()};
+      // Fix the id first, so that a retry after a failure cannot save twice
+      if(!d.id)d.id=col.doc().id;
+      await col.doc(d.id).set(o);n++;drafts=drafts.filter(x=>x!==d);
+    }
+    say(`تحفظ: ${n}`);
+  }catch(x){say(`تحفظو ${n}، والباقي لا. عاود ضغط على حفظ.`)}
+  $('saveall').disabled=false;keep();drawDrafts();
+};
+$('rows').onclick=async e=>{
+  const {edit,del}=e.target.dataset,c=list.find(x=>x.id===(edit||del));if(!c)return;
+  if(edit){
+    if(!drafts.some(d=>d.id===c.id))drafts.push({k:++seq,id:c.id,name:c.name,amount:String(c.amount),date:c.date,no:c.no,note:''});
+    keep();drawDrafts();$('name-'+drafts.find(d=>d.id===c.id).k).focus();
+  }else{
+    try{await col.doc(c.id).delete()}catch{return say('ما تمسحش. عاود جرب.')}
+    drafts=drafts.filter(d=>d.id!==c.id);keep();drawDrafts();
+    gone=c;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,8000);
+  }
+};
+$('undo').onclick=async()=>{const {id,...o}=gone;try{await col.doc(id).set(o);$('toast').hidden=true}catch{say('ما رجعش. عاود جرب.')}};
+$('q').oninput=()=>{drawRows();keep()};
+$('csv').onclick=async()=>{
+  // A leading = + - @ would run as a formula in Excel
+  const cell=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+  const l=list,r=[['الاسم','المبلغ','التاريخ','رقم الشيك'],...l.map(c=>[c.name,c.amount,day(c.date),c.no]),['المجموع',sum(l),'','']];
+  try{await dl.save({filename:'cheques.csv',data:'\ufeff'+r.map(x=>x.map(cell).join(';')).join('\r\n')});say('تهبطات النسخة.')}catch{say('ما تهبطش الملف.')}
+};
+function keep(){}
+
+// Reads our own CSV back, also after Excel saved it again with other separators
+function parseCsv(t){
+  t=t.replace(/^\ufeff/,'');const sep=(t.split('\n')[0].match(/[;,\t]/)||[';'])[0],rows=[[]];let v='',q=false;
+  for(let i=0;i<=t.length;i++){const c=t[i];
+    if(q){if(c==='"'&&t[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else if(c!==undefined)v+=c}
+    else if(c==='"')q=true;
+    else if(c===sep||c==='\n'||c===undefined){rows.at(-1).push(v.replace(/\r$/,''));v='';if(c==='\n')rows.push([])}
+    else v+=c}
+  return rows;
+}
+$('back').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';let n=0,skip=0;
+  for(const f of files)for(const [name,amount,date,no] of parseCsv(await f.text())){
+    const [d,m,y]=String(date??'').split('/'),iso=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,a=+String(amount).replace(',','.');
+    // The heading and the total have no date
+    if(!name||!(a>0)||!realDate(iso))continue;
+    const x={k:++seq,name:name.replace(/^'(?=[=+\-@])/,''),amount:String(a),date:iso,no:no||'',note:''};
+    if(x.no&&dup(x))skip++;else{drafts.push(x);n++}
+  }
+  drawDrafts();
+  say((n?`لقينا ${n} ديال الشيكات فالملف. راجعهم وحفظهم.`:'ما لقيت حتى شيك جديد فالملف.')+(skip?` ${skip} ديجا كاينين.`:''));
+  if(n)$('review').scrollIntoView({block:'start'});
+};
+$('key').onclick=()=>Phone.key();
+
+// The phone side: Phone is MainActivity.Bridge
+let calls=0;const waiting=new Map();
+self.phoneReply=(id,error,value)=>{const w=waiting.get(id);waiting.delete(id);if(w)error?w.no({code:error}):w.ok(value)};
+const ask=f=>new Promise((ok,no)=>{const id=++calls;waiting.set(id,{ok,no});f(id)});
+async function shrink(file){
+  // Large enough for handwriting, small enough to send
+  const b=await createImageBitmap(file).catch(()=>{throw{code:'image_rejected'}}),s=Math.min(1,2400/Math.max(b.width,b.height)),c=document.createElement('canvas');
+  c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();
+  return c.toDataURL('image/jpeg',.9).split(',')[1];
+}
+sample=async(file,signal)=>{
+  const data=await shrink(file);if(signal.aborted)throw{code:'cancelled'};
+  signal.addEventListener('abort',()=>Phone.cancel());
+  return ask(id=>Phone.read(id,data));
+};
+dl={save:({data})=>ask(id=>Phone.export(id,data))};
+const all=new Map();
+const refresh=()=>{list=[...all].map(([id,v])=>({id,...v})).sort((a,b)=>a.date.localeCompare(b.date)||a.no.localeCompare(b.no));draw()};
+const commit=(id,v)=>{
+  const old=all.get(id);v?all.set(id,v):all.delete(id);
+  if(!Phone.save(JSON.stringify({version:1,cheques:Object.fromEntries(all)}))){old?all.set(id,old):all.delete(id);throw{code:'storage'}}
+  refresh();
+};
+col={doc:(id=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join(''))=>({id,set:async v=>commit(id,v),delete:async()=>commit(id,null)})};
+const saved=Phone.load();
+if(saved==='error'){
+  // Leave the file alone: saving now would replace cheques that could not be read
+  $('total').textContent='—';$('add').disabled=$('back').disabled=true;say('ما قدرناش نحلو الشيكات المحفوظين. ما تمسحش التطبيق، وسد وعاود حل.');
+}else{
+  for(const [id,v] of Object.entries(saved?JSON.parse(saved).cheques:{}))all.set(id,v);
+  ready=true;$('pics').disabled=false;say('');refresh();
+}
+}
+</script>
+</body>
+</html>

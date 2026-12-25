@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:layoutDirection="rtl">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+        <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="Samsung Health" />
+        <TextView style="@style/Dim" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp" android:text="كل سباحة كتمشي ليه بوحدها: السمية، الوقت والمسافة. كتدوز من Health Connect ديال أندرويد. هاد التطبيق كيكتب فيه السباحة وما كيقرا والو." />
+        <include android:id="@+id/write" layout="@layout/row_step" />
+        <include android:id="@+id/read" layout="@layout/row_step" />
+        <TextView android:id="@+id/count" style="@style/Section" />
+        <TextView android:id="@+id/hint" style="@style/Dim" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp" android:text="إلا ما بانتش شي حصة تماك، حدث Samsung Health من المتجر وعاود شعل التليفون." />
+        <com.google.android.material.button.MaterialButton android:id="@+id/stop" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="وقف الربط" android:textColor="@color/danger" />
+    </LinearLayout>
+</ScrollView>

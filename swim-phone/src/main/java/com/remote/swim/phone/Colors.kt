@@ -66,6 +66,14 @@ fun LinearLayout.addSection(text: String) =
 private fun LinearLayout.sectionSpace() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     .apply { topMargin = (22 * resources.displayMetrics.density).toInt() }
 
+/** A number of sessions as it is said. */
+fun sessions(n: Int) = when (n) {
+    1 -> "حصة وحدة"
+    2 -> "جوج حصص"
+    in 3..10 -> "$n حصص"
+    else -> "$n حصة"
+}
+
 /** A number of weeks as it is said. */
 fun weeks(n: Int) = when (n) {
     2 -> "جوج أسابيع"

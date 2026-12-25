@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.remote.swim.core.MonthPlan
 import com.remote.swim.core.Stats
@@ -14,6 +15,7 @@ import com.remote.swim.core.formatTime
 import com.remote.swim.phone.databinding.ActivityHistoryBinding
 import com.remote.swim.phone.databinding.RowBadgeBinding
 import com.remote.swim.phone.databinding.RowCardBinding
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -157,6 +159,7 @@ class HistoryActivity : AppCompatActivity() {
             .setPositiveButton("مسح") { _, _ ->
                 store.delete(r)
                 render()
+                lifecycleScope.launch { Health(this@HistoryActivity).sync() }
             }
             .setNegativeButton("لا", null)
             .show()

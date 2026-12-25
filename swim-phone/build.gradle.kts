@@ -13,8 +13,8 @@ android {
         applicationId = "com.remote.swim"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.5"
+        versionCode = 7
+        versionName = "2.6"
     }
 
     signingConfigs {
@@ -49,7 +49,12 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // The way to Samsung Health. The versions after this one need a newer Android Gradle plugin; what is used here is the same in them.
+    implementation("androidx.health.connect:connect-client:1.1.0-alpha12")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.health.connect:connect-testing:1.0.0-alpha02")
 }

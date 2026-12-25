@@ -21,6 +21,7 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/goalEdit" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <include android:id="@+id/month" layout="@layout/row_card" />
         <include android:id="@+id/drills" layout="@layout/row_card" />
+        <include android:id="@+id/health" layout="@layout/row_card" />
         <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/screenOn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الشاشة تبقى شاعلة فهاد التطبيق" android:textColor="@color/text" android:textSize="15sp" />
         <TextView style="@style/Section" android:text="المسبح" />
         <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/poolGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" app:singleSelection="true" app:selectionRequired="true">

@@ -1,7 +1,9 @@
 package com.remote.swim.phone
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
 import android.widget.Toast
@@ -69,6 +71,14 @@ class Store(context: Context) {
         get() = prefs.getInt("remindTime", 18 * 60)
         set(value) = prefs.edit().putInt("remindTime", value).apply()
 
+    /** Whether the swims go on to Samsung Health, and which ones are there already. */
+    var health: Boolean
+        get() = prefs.getBoolean("health", false)
+        set(value) = prefs.edit().putBoolean("health", value).apply()
+    var sent: Set<String>
+        get() = prefs.getStringSet("sent", null).orEmpty().toSet()
+        set(value) = prefs.edit().putStringSet("sent", value).apply()
+
     init {
         // Up to 2.3 there were ready workouts of half an hour. They go here too, unless they were changed.
         if (!prefs.getBoolean(NO_HALF_HOUR, false)) {
@@ -96,8 +106,13 @@ class Store(context: Context) {
         .sortedByDescending { it.startedAt }
 
     fun delete(result: SwimResult) {
-        File(dir, "${result.id}.json").delete()
+        file(result.id).delete()
     }
+
+    private fun file(id: String) = File(dir, "$id.json")
+
+    /** Whether this session is still kept, even when it cannot be read. */
+    fun has(id: String) = file(id).exists()
 
     /** What the watch gets: the next sessions of the month, then the user's own workouts. */
     fun watchPlan(): SwimPlan = plan.let { it.copy(workouts = month?.next(results()).orEmpty() + it.workouts) }
@@ -129,7 +144,7 @@ class Store(context: Context) {
         // Write aside and rename, so that a half-written file never counts as a session.
         val temp = File(dir, "${result.id}.tmp")
         temp.writeText(json)
-        if (temp.renameTo(File(dir, "${result.id}.json"))) Wearable.getDataClient(app).deleteDataItems(item.uri)
+        if (temp.renameTo(file(result.id))) Wearable.getDataClient(app).deleteDataItems(item.uri)
         return result
     }
 
@@ -157,6 +172,13 @@ fun Activity.sendToWatch(store: Store) {
         val text = if (ok) "تصيفط. الساعة غادي تاخدو ملي تكون قريبة" else "ما تصيفطش. تأكد من تطبيق Galaxy Wearable"
         Toast.makeText(app, text, Toast.LENGTH_LONG).show()
     }
+}
+
+/** Opens a screen of another app, or says that it is not there. */
+fun Activity.open(intent: Intent) = try {
+    startActivity(intent)
+} catch (_: ActivityNotFoundException) {
+    Toast.makeText(this, "ما لقيتش التطبيق اللي كيحل هادشي", Toast.LENGTH_LONG).show()
 }
 
 /** Only this app's screens stay on; the phone's own timeout is untouched. */

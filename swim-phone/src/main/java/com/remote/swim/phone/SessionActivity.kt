@@ -1,6 +1,5 @@
 package com.remote.swim.phone
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -205,12 +204,6 @@ class SessionActivity : AppCompatActivity() {
     private fun openVideo() {
         ui.lesson.pause()
         open(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${ui.lesson.scenes[ui.lesson.scene].move.video}")))
-    }
-
-    private fun open(intent: Intent) = try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, "ما لقيتش التطبيق اللي كيحل هادشي", Toast.LENGTH_LONG).show()
     }
 
     companion object {

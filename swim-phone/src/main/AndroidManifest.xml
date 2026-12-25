@@ -5,8 +5,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- The voice that reads the explanation of a session. -->
+    <!-- The swims go to Health Connect, where Samsung Health reads them. -->
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
+
+    <!-- Up to Android 13 Health Connect is an app of its own. The last one is the voice that reads the explanation of a session. -->
     <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+        <package android:name="com.sec.android.app.shealth" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
@@ -36,6 +42,22 @@
         <activity android:name=".MonthActivity" android:exported="false" />
         <activity android:name=".DrillsActivity" android:exported="false" />
         <activity android:name=".SessionActivity" android:exported="false" />
+        <!-- Android opens it too, to show what the permission is for: first up to 13, then from 14 on. -->
+        <activity android:name=".HealthActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name=".HealthPermissionUsage"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".HealthActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <receiver android:name=".Reminder" android:exported="false">
             <intent-filter>

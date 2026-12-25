@@ -10,6 +10,7 @@ import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.Wearable
@@ -34,13 +35,15 @@ import com.remote.swim.phone.databinding.ActivityMainBinding
 import com.remote.swim.phone.databinding.DialogCssBinding
 import com.remote.swim.phone.databinding.DialogPasteBinding
 import com.remote.swim.phone.databinding.RowCardBinding
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private lateinit var ui: ActivityMainBinding
     private lateinit var store: Store
+    private val health by lazy { Health(this) }
 
     // The listener service stores the session; this only refreshes the open screen.
-    private val dataListener = DataClient.OnDataChangedListener { store.fetchResults { renderWeek() } }
+    private val dataListener = DataClient.OnDataChangedListener { fetchResults() }
 
     private val levels by lazy {
         mapOf(
@@ -72,6 +75,9 @@ class MainActivity : AppCompatActivity() {
         ui.drills.subtitle.text = "تمرين لكل مشكلة"
         ui.drills.detail.text = Drills.GROUPS.joinToString(" · ") { it.first }
         ui.drills.paintTop(Tone.EASY)
+        ui.health.root.setOnClickListener { startActivity(Intent(this, HealthActivity::class.java)) }
+        ui.health.title.text = "Samsung Health"
+        ui.health.paintTop(Tone.REST)
         ui.screenOn.isChecked = store.keepScreenOn
         ui.screenOn.setOnCheckedChangeListener { _, on ->
             store.keepScreenOn = on
@@ -97,7 +103,8 @@ class MainActivity : AppCompatActivity() {
         applyScreenOn(store)
         render()
         Wearable.getDataClient(this).addListener(dataListener)
-        store.fetchResults { renderWeek() }
+        syncHealth()
+        fetchResults()
         checkWatch()
         Reminder.set(this)
     }
@@ -199,6 +206,28 @@ class MainActivity : AppCompatActivity() {
                     .putExtra(EditActivity.EXTRA_GUESSED, parsed.guessedRest)
             )
         }
+    }
+
+    private fun fetchResults() = store.fetchResults {
+        renderWeek()
+        syncHealth()
+    }
+
+    /** Usually the listener service has sent every swim already. This catches what did not go then. */
+    private fun syncHealth() = lifecycleScope.launch {
+        renderHealth()
+        health.sync()
+        renderHealth()
+    }
+
+    private suspend fun renderHealth() {
+        val linked = health.linked()
+        ui.health.subtitle.text = when {
+            !linked -> "ربطو باش كل سباحة تمشي ليه بوحدها"
+            health.samsungReads() == false -> "باقية الخطوة 2"
+            else -> "كل سباحة كتمشي ليه بوحدها"
+        }
+        ui.health.detail.text = if (linked) health.progress() else "ورك باش تربطو"
     }
 
     private fun checkWatch() {

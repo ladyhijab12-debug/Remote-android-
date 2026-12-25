@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.text.Layout
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -291,6 +292,7 @@ class HealthTest {
         installSamsungHealth(mayRead = false)
         val a = page().get()
         assertEquals("1", a.step(R.id.write, R.id.mark).text)
+        listOf("البدء", "السماح").forEach { assertTrue("Android's own page says $it", it in a.step(R.id.write, R.id.about).text) }
         assertFalse("one step after the other", a.step(R.id.read, R.id.button).shown())
         assertFalse(a.findViewById<View>(R.id.stop).shown())
         a.shoot("phone-health-start")
@@ -312,7 +314,7 @@ class HealthTest {
         val controller = page()
         val a = controller.get()
         assertEquals("2", a.step(R.id.read, R.id.mark).text)
-        assertTrue(a.step(R.id.read, R.id.about).text.contains("Health Connect"))
+        listOf("Health Connect", "Santé Connect").forEach { assertTrue("$it, as the phone calls it", it in a.step(R.id.read, R.id.about).text) }
         a.step(R.id.read, R.id.button).performClick()
         assertEquals(SAMSUNG, a.opened()!!.component!!.packageName)
         controller.pause()
@@ -328,6 +330,7 @@ class HealthTest {
     @Test fun withoutSamsungHealthTheStoreOpens() {
         link()
         val a = page().get()
+        assertEquals("read from the right", Layout.DIR_RIGHT_TO_LEFT, a.step(R.id.read, R.id.about).layout.getParagraphDirection(0))
         a.step(R.id.read, R.id.button).performClick()
         assertEquals("market://details?id=$SAMSUNG", a.opened()!!.dataString)
     }
@@ -346,7 +349,10 @@ class HealthTest {
         dialog.window!!.decorView.shoot("phone-health-refused")
         button.performClick()
         idle()
-        assertEquals(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS, a.opened()!!.action)
+        a.opened()!!.let {
+            assertEquals("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS", it.action)
+            assertEquals("straight to the switches of this app", app.packageName, it.getStringExtra(Intent.EXTRA_PACKAGE_NAME))
+        }
         controller.pause()
         permissions.replaceGrantedPermissions(writing)
         controller.resume()
@@ -404,6 +410,19 @@ class HealthTest {
         a.step(R.id.write, R.id.button).performClick()
         assertEquals("market://details?id=com.google.android.apps.healthdata", a.opened()!!.dataString)
         a.shoot("phone-health-install")
+    }
+
+    @Test fun olderPhonesOpenTheirOwnSettings() {
+        permissions.replaceGrantedPermissions(emptySet())
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 33)
+        val a = page().get()
+        a.step(R.id.write, R.id.button).performClick()
+        idle()
+        shadowOf(a).receiveResult(a.opened(), Activity.RESULT_CANCELED, null)
+        idle()
+        dialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS, a.opened()!!.action)
     }
 
     @Test fun aPhoneWithoutHealthConnectSaysSo() {

@@ -1,6 +1,7 @@
 package com.remote.swim.phone
 
 import android.content.Intent
+import android.health.connect.HealthConnectManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -64,10 +65,15 @@ class HealthActivity : AppCompatActivity() {
     private fun explain() {
         MaterialAlertDialogBuilder(this)
             .setMessage("بلا الإذن السباحة ما غاديش تمشي. تقدر تعطيه حتى من Health Connect: شعل الكل ديال «${getString(R.string.app_name)}».")
-            .setPositiveButton("حل الإعدادات") { _, _ -> open(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) }
+            .setPositiveButton("حل الإعدادات") { _, _ -> open(settings()) }
             .setNegativeButton("لا", null)
             .show()
     }
+
+    /** Straight to the switches of this app. Up to Android 13 there is only the first page. */
+    private fun settings() =
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+        else Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS).putExtra(Intent.EXTRA_PACKAGE_NAME, packageName)
 
     private suspend fun render() {
         val linked = health.linked()
@@ -75,7 +81,7 @@ class HealthActivity : AppCompatActivity() {
         when {
             linked -> ui.write.show(null, null) {}
             healthClient(this) != null ->
-                ui.write.show("غادي تبان ورقة ديال أندرويد: شعل الكل، ومن بعد ورك على السماح.", "سمح ليه") { link() }
+                ui.write.show("أول مرة كتبان صفحة ديال Health Connect: ورك على البدء. ومن بعد شعل الكل، وورك على السماح.", "سمح ليه") { link() }
             Build.VERSION.SDK_INT in Build.VERSION_CODES.P..Build.VERSION_CODES.TIRAMISU ->
                 ui.write.show("هاد التليفون خاصو Health Connect ديال Google هو الأول.", "ثبت Health Connect") { openStore(HEALTH_CONNECT) }
             else -> ui.write.show("هاد التليفون ما فيهش Health Connect، والربط ما يمكنش.", null) {}
@@ -87,7 +93,7 @@ class HealthActivity : AppCompatActivity() {
         when {
             !linked -> ui.read.show(null, null) {}
             samsung == null ->
-                ui.read.show("Samsung Health ما كاينش فهاد التليفون.", "ثبت Samsung Health") { openStore(Health.SAMSUNG) }
+                ui.read.show("هاد التليفون ما فيهش Samsung Health.", "ثبت Samsung Health") { openStore(Health.SAMSUNG) }
             else -> ui.read.show(HOW_TO_READ.takeUnless { reads }, "حل Samsung Health") { open(samsung) }
         }
 
@@ -111,6 +117,6 @@ class HealthActivity : AppCompatActivity() {
 
     private companion object {
         const val HEALTH_CONNECT = "com.google.android.apps.healthdata"
-        const val HOW_TO_READ = "تماك ورك على الثلاث نقط الفوق، ومن بعد الإعدادات، ومن بعد Health Connect. شعل الكل ورك على السماح."
+        const val HOW_TO_READ = "تماك ورك على الثلاث نقط الفوق، ومن بعد الإعدادات، ومن بعد Health Connect (بالفرنسية Santé Connect). شعل الكل، وورك على السماح."
     }
 }

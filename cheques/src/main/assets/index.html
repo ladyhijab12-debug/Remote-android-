@@ -6,8 +6,9 @@
 <title>دفتر الشيكات</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#eefaf3);--soft:light-dark(#eafaf2,#10261b);--line:light-dark(#c9ddd2,#2b4a3a);--mute:light-dark(#4b5a52,#a6bdb1);--green:#00a862;--bad:light-dark(#b3261e,#ffb4a9);--badbg:light-dark(#fdecea,#3a1613)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* No light-dark(), ??= or at(): older WebViews lack them */
+:root{color-scheme:light;--green:#00a862;--bg:#fff;--ink:#0b0b10;--soft:#eafaf2;--line:#c9ddd2;--mute:#4b5a52;--bad:#b3261e;--badbg:#fdecea}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#07130d;--ink:#eefaf3;--soft:#10261b;--line:#2b4a3a;--mute:#a6bdb1;--bad:#ffb4a9;--badbg:#3a1613}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
@@ -41,7 +42,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:12px 8p
 th{font-size:14px;color:var(--mute);font-weight:500}td.a{font-weight:700;white-space:nowrap}
 td .row{gap:6px;flex-wrap:nowrap}td button{min-height:44px;padding:4px 12px;border-color:var(--line)}
 #tools{margin-bottom:12px}#tools input{flex:1 1 220px}
-#toast{position:fixed;inset-inline:16px;bottom:16px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:460px;margin:auto;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 #toast button{border-color:var(--bg)}
 bdi{font-variant-numeric:tabular-nums}
 @media(max-width:640px){thead{display:none}tr{display:grid;grid-template-columns:1fr auto;padding:12px 0;border-bottom:1px solid var(--line)}td{border:0;padding:3px 0}td.a{text-align:end}td:last-child{grid-column:1/-1;padding-top:8px}td:nth-child(4){text-align:end;color:var(--mute)}td:nth-child(4)::before{content:"رقم "}}
@@ -175,7 +176,7 @@ $('dropall').onclick=()=>{drafts=[];keep();drawDrafts();say('')};
 $('saveall').onclick=async()=>{
   if(!col||!ready)return say('الدفتر مازال ما تحلش، ما يمكنش نحفظ دابا.');
   let first=null;
-  for(const d of drafts)for(const [p,ok] of [['name',d.name.trim()],['amount',+d.amount>0],['date',realDate(d.date)]])if(!ok){const el=$(p+'-'+d.k);el.classList.add('no');first??=el}
+  for(const d of drafts)for(const [p,ok] of [['name',d.name.trim()],['amount',+d.amount>0],['date',realDate(d.date)]])if(!ok){const el=$(p+'-'+d.k);el.classList.add('no');first=first||el}
   if(first){first.focus();return say('كمّل الاسم والمبلغ والتاريخ فالخانات الحمرين.')}
   $('saveall').disabled=true;let n=0;
   try{
@@ -216,7 +217,7 @@ function parseCsv(t){
   for(let i=0;i<=t.length;i++){const c=t[i];
     if(q){if(c==='"'&&t[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else if(c!==undefined)v+=c}
     else if(c==='"')q=true;
-    else if(c===sep||c==='\n'||c===undefined){rows.at(-1).push(v.replace(/\r$/,''));v='';if(c==='\n')rows.push([])}
+    else if(c===sep||c==='\n'||c===undefined){rows[rows.length-1].push(v.replace(/\r$/,''));v='';if(c==='\n')rows.push([])}
     else v+=c}
   return rows;
 }

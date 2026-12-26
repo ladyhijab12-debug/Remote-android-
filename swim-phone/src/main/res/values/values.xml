@@ -66,6 +66,17 @@
         <item name="android:textSize">14sp</item>
     </style>
 
+    <!-- One of the big numbers that stand next to each other. It gets smaller before it breaks into two lines. -->
+    <style name="Total" parent="Title">
+        <item name="android:layout_height">44dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="autoSizeTextType">uniform</item>
+        <item name="autoSizeMinTextSize">10sp</item>
+        <item name="autoSizeMaxTextSize">32sp</item>
+    </style>
+
     <style name="Control">
         <item name="android:layout_width">48dp</item>
         <item name="android:layout_height">48dp</item>

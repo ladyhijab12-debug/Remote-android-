@@ -19,6 +19,7 @@
             <TextView android:id="@+id/weekDetail" style="@style/Dim" />
         </LinearLayout>
         <com.google.android.material.button.MaterialButton android:id="@+id/goalEdit" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <include android:id="@+id/totals" layout="@layout/view_totals" />
         <include android:id="@+id/month" layout="@layout/row_card" />
         <include android:id="@+id/drills" layout="@layout/row_card" />
         <include android:id="@+id/health" layout="@layout/row_card" />

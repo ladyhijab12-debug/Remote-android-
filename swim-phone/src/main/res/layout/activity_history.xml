@@ -10,8 +10,9 @@
         android:orientation="vertical"
         android:padding="20dp">
         <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="النتائج ديالي" />
-        <TextView android:id="@+id/summary" style="@style/Dim" android:layout_marginTop="4dp" />
+        <TextView android:id="@+id/empty" style="@style/Dim" android:layout_marginTop="4dp" android:text="مازال ما كاين والو. سالي حصة فالساعة وغادي تبان هنا." />
         <LinearLayout android:id="@+id/charts" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <include android:id="@+id/totals" layout="@layout/view_totals" />
             <TextView style="@style/Section" android:text="الأمتار فكل أسبوع" />
             <LinearLayout style="@style/Card">
                 <com.remote.swim.phone.WeekChartView android:id="@+id/weeks" android:layout_width="match_parent" android:layout_height="190dp" />

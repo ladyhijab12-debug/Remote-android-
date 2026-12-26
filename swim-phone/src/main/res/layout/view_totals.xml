@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Card"
+    android:foreground="?attr/selectableItemBackground">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="جميع السباحات ديالي" android:textColor="@color/text" android:textSize="17sp" android:textStyle="bold" />
+    <TextView android:id="@+id/since" style="@style/Dim" android:layout_marginTop="2dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:baselineAligned="false" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/distance" style="@style/Total" android:textColor="@color/distance" />
+            <TextView android:id="@+id/distanceUnit" style="@style/Dim" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/swims" style="@style/Total" />
+            <TextView android:id="@+id/swimsUnit" style="@style/Dim" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/time" style="@style/Total" android:textColor="@color/time" />
+            <TextView android:id="@+id/timeUnit" style="@style/Dim" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

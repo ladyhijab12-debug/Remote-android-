@@ -67,7 +67,7 @@ class MainActivity : AppCompatActivity() {
             Zone.entries.forEach { dot(it).append("${it.title}     ") }
         }
         ui.send.setOnClickListener { sendToWatch(store) }
-        ui.history.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
+        for (card in listOf(ui.history, ui.totals.root)) card.setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         ui.goalEdit.setOnClickListener { askGoal() }
         ui.month.root.setOnClickListener { startActivity(Intent(this, MonthActivity::class.java)) }
         ui.drills.root.setOnClickListener { startActivity(Intent(this, DrillsActivity::class.java)) }
@@ -298,6 +298,7 @@ class MainActivity : AppCompatActivity() {
         val results = store.results()
         val now = System.currentTimeMillis()
         renderMonth(results)
+        ui.totals.show(results)
         val done = Stats.weeks(results, now, 1).single()
         val goal = store.weekGoal
         ui.weekDistance.text = "$done م"

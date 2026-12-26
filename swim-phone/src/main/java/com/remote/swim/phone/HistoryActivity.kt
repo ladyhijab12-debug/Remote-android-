@@ -45,10 +45,9 @@ class HistoryActivity : AppCompatActivity() {
 
     private fun render() {
         val results = store.results()
-        ui.summary.text =
-            if (results.isEmpty()) "مازال ما كاين والو. سالي حصة فالساعة وغادي تبان هنا."
-            else "عدد الحصص: ${results.size} · المجموع: ${results.sumOf { it.distance }} م"
+        ui.empty.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
         ui.charts.visibility = if (results.isEmpty()) View.GONE else View.VISIBLE
+        ui.totals.show(results)
         val now = System.currentTimeMillis()
         ui.weeks.show(Stats.weeks(results, now, WEEKS), now, store.weekGoal)
         renderTrend(results)

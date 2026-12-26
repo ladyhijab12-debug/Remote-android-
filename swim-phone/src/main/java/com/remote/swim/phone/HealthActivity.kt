@@ -11,9 +11,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.remote.swim.core.Tone
 import com.remote.swim.phone.databinding.ActivityHealthBinding
-import com.remote.swim.phone.databinding.RowStepBinding
 import kotlinx.coroutines.launch
 
 /**
@@ -99,18 +97,6 @@ class HealthActivity : AppCompatActivity() {
 
         listOf(ui.count, ui.hint, ui.stop).forEach { it.visibility = if (linked) View.VISIBLE else View.GONE }
         ui.count.text = health.progress()
-    }
-
-    private fun RowStepBinding.done(done: Boolean, number: String) = mark.paintMark(Tone.ENDURANCE.takeIf { done }, if (done) "✓" else number)
-
-    private fun RowStepBinding.show(text: String?, action: String?, onClick: () -> Unit) {
-        about.text = text
-        about.visibility = if (text != null) View.VISIBLE else View.GONE
-        button.text = action
-        button.visibility = if (action != null) View.VISIBLE else View.GONE
-        button.isEnabled = true
-        button.paint(Tone.ENDURANCE)
-        button.setOnClickListener { onClick() }
     }
 
     private fun openStore(app: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$app")))

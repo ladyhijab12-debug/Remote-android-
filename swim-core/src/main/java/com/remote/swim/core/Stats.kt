@@ -7,6 +7,11 @@ data class Badge(val name: String, val done: Int, val goal: Int) {
     val earned: Boolean get() = done >= goal
 }
 
+/** Swims added up. */
+data class Total(val metres: Int = 0, val swims: Int = 0, val minutes: Int = 0) {
+    operator fun plus(other: Total) = Total(metres + other.metres, swims + other.swims, minutes + other.minutes)
+}
+
 data class SwimRecord(val distance: Int, val timeMs: Long, val startedAt: Long)
 
 /** Numbers over many sessions, for the phone. */
@@ -54,14 +59,18 @@ object Stats {
         return (if (weeks.lastOrNull() == 0) weeks.dropLast(1) else weeks).takeLastWhile { it > 0 }.size
     }
 
-    fun badges(results: List<SwimResult>, now: Long): List<Badge> {
+    fun total(swims: List<SwimResult>) =
+        Total(swims.sumOf { it.distance }, swims.size, (swims.sumOf { it.durationMs } / 60_000).toInt())
+
+    /** The [total] may know of more swims than there are [results]. */
+    fun badges(results: List<SwimResult>, now: Long, total: Total = total(results)): List<Badge> {
         var run = 0
         val longest = weeksSinceFirst(results, now).maxOfOrNull { run = if (it > 0) run + 1 else 0; run } ?: 0
         val best = results.maxOfOrNull { it.distance } ?: 0
-        val km = results.sumOf { it.distance } / 1000
+        val km = total.metres / 1000
         return listOf(
-            Badge("أول حصة", results.size, 1),
-            Badge("10 حصص", results.size, 10),
+            Badge("أول حصة", total.swims, 1),
+            Badge("10 حصص", total.swims, 10),
             Badge("1000 م فحصة وحدة", best, 1000),
             Badge("2000 م فحصة وحدة", best, 2000),
             Badge("4 أسابيع متتابعة", longest, 4),

@@ -17,6 +17,9 @@ val zone: ZoneId get() = ZoneId.systemDefault()
 
 fun today(): LocalDate = now().toDate(zone)
 
+/** A day with its year, such as 02/03/2026. */
+fun day(at: Long): String = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(at)
+
 fun LocalDate.short() = "$dayOfMonth ${MONTHS[monthValue - 1]}"
 
 fun YearMonth.said() = "${MONTHS[monthValue - 1]} $year"

@@ -271,20 +271,6 @@ class HealthTest {
         idle()
     }
 
-    private fun installSamsungHealth(mayRead: Boolean) = shadowOf(app.packageManager).run {
-        installPackage(PackageInfo().apply {
-            packageName = SAMSUNG
-            applicationInfo = ApplicationInfo().also { it.packageName = SAMSUNG }
-            requestedPermissions = if (mayRead) arrayOf("android.permission.health.READ_EXERCISE") else emptyArray()
-        })
-        val start = ComponentName(SAMSUNG, "$SAMSUNG.Home")
-        addActivityIfNotPresent(start)
-        addIntentFilterForActivity(start, IntentFilter(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            addCategory(Intent.CATEGORY_DEFAULT)
-        })
-    }
-
     @Test fun oneTapAndTheSwimsAreThere() {
         permissions.replaceGrantedPermissions(emptySet())
         swim(3)

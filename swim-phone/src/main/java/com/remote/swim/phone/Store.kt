@@ -16,6 +16,7 @@ import com.remote.swim.core.MonthPlan
 import com.remote.swim.core.SwimPlan
 import com.remote.swim.core.SwimResult
 import com.remote.swim.core.Sync
+import com.remote.swim.core.Total
 import org.json.JSONObject
 import java.io.File
 import java.time.DayOfWeek
@@ -25,6 +26,7 @@ class Store(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("swim", Context.MODE_PRIVATE)
     private val dir = File(app.filesDir, "sessions").apply { mkdirs() }
+    private val olderFile = File(app.filesDir, "older.txt")
 
     var plan: SwimPlan
         get() = prefs.getString("plan", null)
@@ -79,6 +81,18 @@ class Store(context: Context) {
         get() = prefs.getStringSet("sent", null).orEmpty().toSet()
         set(value) = prefs.edit().putStringSet("sent", value).apply()
 
+    /** The swims from before this app, out of Samsung Health. What this app has itself stays out, also after it is deleted here. */
+    var older: List<SwimResult>
+        get() = if (olderFile.exists()) olderFile.readLines().mapNotNull(::swim) else emptyList()
+        set(value) {
+            olderFile.replace(value.without(results()).joinToString("\n") { it.toJson().toString() })
+        }
+
+    /** What else the user swam before. Only the sum is known. */
+    var byHand: Total
+        get() = Total(prefs.getInt("handMetres", 0), prefs.getInt("handSwims", 0), prefs.getInt("handMinutes", 0))
+        set(value) = prefs.edit().putInt("handMetres", value.metres).putInt("handSwims", value.swims).putInt("handMinutes", value.minutes).apply()
+
     init {
         // Up to 2.3 there were ready workouts of half an hour. They go here too, unless they were changed.
         if (!prefs.getBoolean(NO_HALF_HOUR, false)) {
@@ -102,12 +116,14 @@ class Store(context: Context) {
     }
 
     fun results(): List<SwimResult> = dir.listFiles { f -> f.extension == "json" }.orEmpty()
-        .mapNotNull { runCatching { SwimResult.fromJson(JSONObject(it.readText())) }.getOrNull() }
+        .mapNotNull { swim(it.readText()) }
         .sortedByDescending { it.startedAt }
 
     fun delete(result: SwimResult) {
         file(result.id).delete()
     }
+
+    private fun swim(json: String) = runCatching { SwimResult.fromJson(JSONObject(json)) }.getOrNull()
 
     private fun file(id: String) = File(dir, "$id.json")
 
@@ -140,11 +156,8 @@ class Store(context: Context) {
     /** Saves a result from the watch and then removes it from the shared storage. */
     private fun save(item: DataItem): SwimResult? {
         val json = DataMapItem.fromDataItem(item).dataMap.getString(Sync.KEY_JSON) ?: return null
-        val result = runCatching { SwimResult.fromJson(JSONObject(json)) }.getOrNull() ?: return null
-        // Write aside and rename, so that a half-written file never counts as a session.
-        val temp = File(dir, "${result.id}.tmp")
-        temp.writeText(json)
-        if (temp.renameTo(file(result.id))) Wearable.getDataClient(app).deleteDataItems(item.uri)
+        val result = swim(json) ?: return null
+        if (file(result.id).replace(json)) Wearable.getDataClient(app).deleteDataItems(item.uri)
         return result
     }
 
@@ -164,6 +177,16 @@ class Store(context: Context) {
         val HALF_HOUR = listOf("1. تقنية 30 د", "2. تحمل 30 د", "3. وتيرة 30 د")
     }
 }
+
+/** Writes aside and renames, so that a half-written file never counts. */
+private fun File.replace(text: String): Boolean {
+    val temp = File(parentFile, "$nameWithoutExtension.tmp")
+    temp.writeText(text)
+    return temp.renameTo(this)
+}
+
+/** A swim that this app has [own] counts only there. */
+fun List<SwimResult>.without(own: List<SwimResult>) = filter { swim -> own.none(swim::overlaps) }
 
 /** Sends everything and tells how it went, also when the screen is already closed by then. */
 fun Activity.sendToWatch(store: Store) {

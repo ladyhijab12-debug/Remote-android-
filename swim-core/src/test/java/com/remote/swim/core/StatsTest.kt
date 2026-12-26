@@ -28,6 +28,21 @@ class StatsTest {
         assertTrue(Stats.badges(emptyList(), now).none { it.earned })
     }
 
+    @Test fun swimsAddUp() {
+        assertEquals(Total(), Stats.total(emptyList()))
+        assertEquals(Total(metres = 1600, swims = 2, minutes = 20), Stats.total(listOf(swim(1, 1500), swim(0))))
+        assertEquals(Total(metres = 41_600, swims = 32, minutes = 1520), Total(40_000, 30, 1500) + Stats.total(listOf(swim(1, 1500), swim(0))))
+    }
+
+    @Test fun badgesForTheTotalFollowTheTotal() {
+        val badges = Stats.badges(listOf(swim(0, 1500)), now, Total(metres = 49_999, swims = 10, minutes = 900)).associateBy { it.name }
+        assertTrue(badges.getValue("10 حصص").earned)
+        assertTrue(badges.getValue("10 كلم فالمجموع").earned)
+        assertEquals(49, badges.getValue("50 كلم فالمجموع").done)
+        assertFalse("nobody knows how long the others were", badges.getValue("2000 م فحصة وحدة").earned)
+        assertTrue("swum before, but not with this app", Stats.badges(emptyList(), now, Total(swims = 1)).first { it.name == "أول حصة" }.earned)
+    }
+
     @Test fun comparesWithTheSameWorkoutOnly() {
         val today = swim(0, name = "a")
         assertEquals(2, ((now - Stats.previous(listOf(today, swim(1, name = "b"), swim(2), swim(3)), today)!!.startedAt) / (7 * day)).toInt())

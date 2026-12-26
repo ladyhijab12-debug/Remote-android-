@@ -7,21 +7,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import com.remote.swim.core.RepResult
+import androidx.core.view.children
 import com.remote.swim.core.SwimResult
+import com.remote.swim.core.Total
 import com.remote.swim.phone.databinding.ViewTotalsBinding
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.time.LocalDateTime
-import java.time.ZoneId
 
 /** The card with everything that was ever swum. */
 @RunWith(RobolectricTestRunner::class)
@@ -30,27 +27,10 @@ import java.time.ZoneId
 class TotalsTest {
     private val app get() = RuntimeEnvironment.getApplication()
 
-    private fun swim(day: Int, metres: Int, minutes: Int) = SwimResult(
-        LocalDateTime.of(2026, 3, day, 18, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), "تحمل", 25, minutes * 60_000L, 0, 0,
-        listOf(RepResult("حرة", metres, metres / 25, metres * 1200L, 0, 0)),
-    )
-
-    private fun keep(vararg swims: SwimResult) = swims.forEach {
-        File(app.filesDir, "sessions").apply { mkdirs() }.resolve("${it.id}.json").writeText(it.toJson().toString())
-    }
-
-    private fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
-
-    /** What the card says, such as "2.4 كلم · 2 سباحات · 1:05 ساعة". */
-    private fun View.totals() = listOf(R.id.distance to R.id.distanceUnit, R.id.swims to R.id.swimsUnit, R.id.time to R.id.timeUnit)
-        .joinToString(" · ") { (number, unit) -> "${text(number)} ${text(unit)}" }
-
-    private fun Activity.totals() = findViewById<View>(R.id.totals).totals()
+    private fun Activity.since() = findViewById<View>(R.id.totals).text(R.id.since)
 
     private fun totalsOf(vararg swims: SwimResult) =
         ViewTotalsBinding.inflate(LayoutInflater.from(ContextThemeWrapper(app, R.style.Theme_Swim))).apply { show(swims.toList()) }.root.totals()
-
-    private inline fun <reified A : Activity> open() = Robolectric.buildActivity(A::class.java).setup().get()
 
     @Test fun theFirstPageAddsUpEverySwim() {
         keep(swim(2, 1200, 30), swim(9, 1500, 40), swim(23, 800, 25))
@@ -59,7 +39,7 @@ class TotalsTest {
 
     @Test fun theCardSaysSinceWhen() {
         keep(swim(9, 1500, 40), swim(2, 1200, 30))
-        assertEquals("من 02/03/2026 حتى لليوم", open<MainActivity>().findViewById<View>(R.id.totals).text(R.id.since))
+        assertEquals("من 02/03/2026 حتى لليوم", open<MainActivity>().since())
     }
 
     @Test fun beforeTheFirstSwimEverythingIsZero() {
@@ -86,6 +66,76 @@ class TotalsTest {
         assertEquals("1.2 كلم · 1 سباحة · 30 دقيقة", a.totals())
     }
 
+    @Test fun theOlderSwimsCountToo() {
+        keep(swim(9, 1500, 40))
+        Store(app).older = listOf(swim(2, 1200, 30), swim(5, 0, 20))
+        for (page in listOf(open<MainActivity>(), open<HistoryActivity>())) {
+            assertEquals("2.7 كلم · 3 سباحات · 1:30 ساعة", page.totals())
+            assertEquals("من 02/03/2026 حتى لليوم", page.since())
+        }
+    }
+
+    @Test fun whatTheUserWroteCountsToo() {
+        keep(swim(9, 1500, 40))
+        Store(app).byHand = Total(metres = 40_000, swims = 30, minutes = 1500)
+        for (page in listOf(open<MainActivity>(), open<HistoryActivity>())) {
+            assertEquals("41.5 كلم · 31 سباحة · 25:40 ساعة", page.totals())
+            assertEquals("nobody knows since when", "مع اللي سبحت قبل هاد التطبيق", page.since())
+        }
+    }
+
+    @Test fun aSwimThatBothHaveCountsOnce() {
+        val own = swim(9, 1500, 40)
+        val same = own.copy(startedAt = own.startedAt + 45_000)
+        Store(app).older = listOf(swim(2, 1200, 30), same)
+        assertEquals("the watch has not brought it yet", "2.7 كلم · 2 سباحات · 1:10 ساعة", open<MainActivity>().totals())
+        keep(own)
+        assertEquals(
+            listOf("2.7 كلم · 2 سباحات · 1:10 ساعة", "2.7 كلم · 2 سباحات · 1:10 ساعة", "تزادو 1.2 كلم · 1 سباحة · 30 دقيقة\nنهار 02/03/2026"),
+            listOf(open<MainActivity>().totals(), open<HistoryActivity>().totals(), open<OlderActivity>().text(R.id.found)),
+        )
+    }
+
+    @Test fun aSwimThatIsDeletedHereDoesNotComeBackAsAnOlderOne() {
+        val own = swim(9, 1500, 40)
+        keep(own)
+        Store(app).older = listOf(swim(2, 1200, 30), own)
+        Store(app).delete(own)
+        assertEquals("1.2 كلم · 1 سباحة · 30 دقيقة", open<MainActivity>().totals())
+    }
+
+    @Test fun anOlderSwimOfThisWeekCountsForItsGoal() {
+        Store(app).weekGoal = 2000
+        Store(app).older = listOf(swim(2, 1200, 30).copy(startedAt = System.currentTimeMillis()))
+        val a = open<MainActivity>()
+        assertEquals("1200 م", a.findViewById<TextView>(R.id.weekDistance).text)
+        assertEquals("باقي 800 م لهدف الأسبوع (2000 م)", a.findViewById<TextView>(R.id.weekDetail).text.toString())
+        assertEquals("1200 م", open<HistoryActivity>().findViewById<View>(R.id.weeks).contentDescription.toString().substringAfterLast(": "))
+    }
+
+    @Test fun theResultsOpenEvenWithOlderSwimsOnly() {
+        val a = open<HistoryActivity>()
+        assertEquals("0 متر · 0 سباحة · 0 دقيقة", a.totals())
+        assertTrue("the place to add them", a.findViewById<View>(R.id.totals).isShown)
+        assertFalse(a.findViewById<View>(R.id.charts).isShown)
+        Store(app).byHand = Total(metres = 60_000, swims = 40)
+        val b = open<HistoryActivity>()
+        assertTrue(b.findViewById<View>(R.id.badges).isShown)
+        val badges = b.findViewById<ViewGroup>(R.id.badges).children.associate { it.text(R.id.name) to it.text(R.id.about) }
+        assertEquals("the badges say the same as the card", "تحقق" to "تحقق", badges["10 حصص"] to badges["50 كلم فالمجموع"])
+        assertTrue("and there is nothing in the list yet", b.findViewById<View>(R.id.empty).isShown)
+    }
+
+    @Test fun theCardOffersToAddTheOlderSwims() {
+        fun Activity.offer() = findViewById<View>(R.id.totals).text(R.id.older)
+        assertEquals("زيد السباحات اللي سبحت قبل", open<MainActivity>().offer())
+        Store(app).older = listOf(swim(2, 1200, 30))
+        assertEquals("بدل السباحات اللي سبحت قبل", open<MainActivity>().offer())
+        Store(app).older = emptyList()
+        Store(app).byHand = Total(swims = 30)
+        assertEquals("بدل السباحات اللي سبحت قبل", open<HistoryActivity>().offer())
+    }
+
     @Test fun kilometresNeverSayMoreThanWasSwum() {
         fun distance(metres: Int) = totalsOf(swim(2, metres, 30)).substringBefore(" · ")
         assertEquals("975 متر", distance(975))
@@ -103,8 +153,19 @@ class TotalsTest {
     @Test @Config(qualifiers = "ar-w320dp-h1500dp-xhdpi") fun bigNumbersStayWholeWithBigLetters() {
         RuntimeEnvironment.setFontScale(1.5f)
         keep(swim(2, 1_234_500, 1234 * 60 + 5))
-        val a = open<MainActivity>()
-        a.shoot("phone-totals-narrow")
+        open<MainActivity>().apply { shoot("phone-totals-narrow") }.numbersAreWhole()
+    }
+
+    @Test @Config(qualifiers = "ar-w320dp-h1500dp-xhdpi") fun whateverIsWrittenByHandFitsToo() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        keep(swim(2, 100, 5))
+        Store(RuntimeEnvironment.getApplication()).byHand = Total(metres("99999.9"), 99_999, 99_999 * 60)
+        open<MainActivity>().apply { shoot("phone-totals-most") }.numbersAreWhole()
+    }
+
+    /** No number of the card is cut, and none looks like a part of the next one. */
+    private fun Activity.numbersAreWhole() {
+        val a = this
         val card = a.findViewById<View>(R.id.totals)
         val numbers = listOf(R.id.distance, R.id.swims, R.id.time).map { card.findViewById<TextView>(it) }
         for (number in numbers) {

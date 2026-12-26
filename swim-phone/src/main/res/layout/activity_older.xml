@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:layoutDirection="rtl">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+        <TextView android:id="@+id/title" style="@style/Title" android:layout_width="wrap_content" android:text="السباحات اللي سبحت قبل" />
+        <TextView style="@style/Dim" android:layout_marginTop="4dp" android:lineSpacingExtra="3dp" android:text="كيتزادو لـ «جميع السباحات ديالي»." />
+        <TextView style="@style/Section" android:text="اللي كاينين فـ Samsung Health" />
+        <include android:id="@+id/download" layout="@layout/row_step" />
+        <include android:id="@+id/folder" layout="@layout/row_step" />
+        <TextView android:id="@+id/found" style="@style/Card" android:lineSpacingExtra="4dp" android:textColor="@color/text" android:textSize="16sp" />
+        <TextView android:id="@+id/tidy" style="@style/Dim" android:layout_marginTop="8dp" android:lineSpacingExtra="3dp" android:text="الدوسي ديال Samsung Health ما بقاش محتاج. تقدر تمسحو من التنزيلات." android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/remove" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="مسحهم من المجموع" android:textColor="@color/danger" />
+        <TextView style="@style/Section" android:text="ولا كتبهم بيدك" />
+        <include android:id="@+id/byHand" layout="@layout/row_step" />
+    </LinearLayout>
+</ScrollView>

@@ -298,8 +298,10 @@ class MainActivity : AppCompatActivity() {
         val results = store.results()
         val now = System.currentTimeMillis()
         renderMonth(results)
-        ui.totals.show(results)
-        val done = Stats.weeks(results, now, 1).single()
+        val before = store.older.without(results)
+        ui.totals.show(results, before, store.byHand)
+        val swims = results + before
+        val done = Stats.weeks(swims, now, 1).single()
         val goal = store.weekGoal
         ui.weekDistance.text = "$done م"
         ui.weekDetail.text = when {
@@ -307,7 +309,7 @@ class MainActivity : AppCompatActivity() {
             done >= goal -> "وصلتي لهدف الأسبوع ($goal م). تبارك الله"
             else -> "باقي ${goal - done} م لهدف الأسبوع ($goal م)"
         }
-        val streak = Stats.streak(results, now)
+        val streak = Stats.streak(swims, now)
         if (streak > 1) ui.weekDetail.append("\n${weeks(streak)} متتابعة فالسباحة")
         ui.weekProgress.visibility = if (goal > 0) View.VISIBLE else View.GONE
         ui.weekProgress.max = goal.coerceAtLeast(1)

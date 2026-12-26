@@ -7,10 +7,12 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.remote.swim.core.Badge
 import com.remote.swim.core.MonthPlan
 import com.remote.swim.core.Stats
 import com.remote.swim.core.SwimResult
 import com.remote.swim.core.Tone
+import com.remote.swim.core.Total
 import com.remote.swim.core.formatTime
 import com.remote.swim.phone.databinding.ActivityHistoryBinding
 import com.remote.swim.phone.databinding.RowBadgeBinding
@@ -45,13 +47,17 @@ class HistoryActivity : AppCompatActivity() {
 
     private fun render() {
         val results = store.results()
+        val before = store.older.without(results)
+        val byHand = store.byHand
+        val swims = results + before
+        val total = Stats.total(swims) + byHand
         ui.empty.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
-        ui.charts.visibility = if (results.isEmpty()) View.GONE else View.VISIBLE
-        ui.totals.show(results)
+        ui.charts.visibility = if (total == Total()) View.GONE else View.VISIBLE
+        ui.totals.show(results, before, byHand)
         val now = System.currentTimeMillis()
-        ui.weeks.show(Stats.weeks(results, now, WEEKS), now, store.weekGoal)
+        ui.weeks.show(Stats.weeks(swims, now, WEEKS), now, store.weekGoal)
         renderTrend(results)
-        renderBadges(results, now)
+        renderBadges(Stats.badges(swims, now, total))
         val records = Stats.records(results)
         ui.recordsTitle.visibility = if (records.isEmpty()) View.GONE else View.VISIBLE
         ui.records.visibility = ui.recordsTitle.visibility
@@ -89,9 +95,9 @@ class HistoryActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderBadges(results: List<SwimResult>, now: Long) {
+    private fun renderBadges(badges: List<Badge>) {
         ui.badges.removeAllViews()
-        for (badge in Stats.badges(results, now)) with(RowBadgeBinding.inflate(layoutInflater, ui.badges, true)) {
+        for (badge in badges) with(RowBadgeBinding.inflate(layoutInflater, ui.badges, true)) {
             mark.paintMark(Tone.DONE.takeIf { badge.earned }, "★")
             name.text = badge.name
             about.text = if (badge.earned) "تحقق" else "${badge.done} من ${badge.goal}"

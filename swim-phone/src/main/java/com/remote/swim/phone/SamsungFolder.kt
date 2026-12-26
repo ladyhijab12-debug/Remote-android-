@@ -34,7 +34,7 @@ class SamsungFolder(private val resolver: ContentResolver, private val tree: Uri
             val start = runCatching { LocalDateTime.parse(cells.getValue("start_time").replace(' ', 'T')).toInstant(ZoneOffset.UTC) }.getOrNull()
             val distance = cells.number("distance").takeIf { it > 0 } ?: metres(cells["additional"].orEmpty())
             val time = cells.number("duration").toLong()
-            start?.let { SwimResult(it.toEpochMilli(), "Samsung Health", 0, time, 0, 0, listOf(RepResult("", distance.roundToInt(), 0, time, 0, 0))) }
+            start?.let { olderSwim(it.toEpochMilli(), distance.roundToInt(), time) }
         }
         // Two devices may have the same swim: the one with the metres counts.
         val kept = mutableListOf<SwimResult>()
@@ -83,6 +83,10 @@ class SamsungFolder(private val resolver: ContentResolver, private val tree: Uri
         val COLUMNS = arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID, Document.COLUMN_MIME_TYPE)
     }
 }
+
+/** A swim of which only this much is known. */
+fun olderSwim(start: Long, metres: Int, time: Long) =
+    SwimResult(start, "Samsung Health", 0, time, 0, 0, listOf(RepResult("", metres, 0, time, 0, 0)))
 
 /** Whether they were swum at the same time, and so are one and the same. */
 fun SwimResult.overlaps(other: SwimResult) =

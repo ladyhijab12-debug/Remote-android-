@@ -83,9 +83,9 @@ class Store(context: Context) {
 
     /** The swims from before this app, out of Samsung Health. What this app has itself stays out, also after it is deleted here. */
     var older: List<SwimResult>
-        get() = if (olderFile.exists()) olderFile.readLines().mapNotNull(::swim) else emptyList()
+        get() = if (olderFile.exists()) olderFile.readLines().mapNotNull(::olderSwim) else emptyList()
         set(value) {
-            olderFile.replace(value.without(results()).joinToString("\n") { it.toJson().toString() })
+            olderFile.replace(value.without(results()).joinToString("\n") { "${it.startedAt} ${it.distance} ${it.durationMs}" })
         }
 
     /** What else the user swam before. Only the sum is known. */
@@ -121,6 +121,12 @@ class Store(context: Context) {
 
     fun delete(result: SwimResult) {
         file(result.id).delete()
+    }
+
+    /** Start, metres and time. The first 2.8 had them as JSON, and hundreds of those are slow to read. */
+    private fun olderSwim(line: String): SwimResult? {
+        val (start, metres, time) = line.split(' ').mapNotNull(String::toLongOrNull).takeIf { it.size == 3 } ?: return swim(line)
+        return olderSwim(start, metres.toInt(), time)
     }
 
     private fun swim(json: String) = runCatching { SwimResult.fromJson(JSONObject(json)) }.getOrNull()

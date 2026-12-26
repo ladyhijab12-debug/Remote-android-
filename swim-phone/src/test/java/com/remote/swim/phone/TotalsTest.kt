@@ -96,6 +96,19 @@ class TotalsTest {
         )
     }
 
+    /** Every page with the total reads them again when it opens. */
+    @Test fun hundredsOfOlderSwimsAreQuickToRead() {
+        Store(app).older = List(300) { swim(2, 1200, 30).copy(startedAt = 1_600_000_000_000 + it * 86_400_000L) }
+        assertEquals("360.0 كلم · 300 سباحة · 150:00 ساعة", open<MainActivity>().totals())
+        val size = app.filesDir.resolve("older.txt").length() / 300
+        assertTrue("$size bytes for each", size < 40)
+    }
+
+    @Test fun olderSwimsFromTheFirst28AreStillThere() {
+        app.filesDir.resolve("older.txt").writeText(listOf(swim(2, 1200, 30), swim(9, 1500, 40)).joinToString("\n") { it.toJson().toString() })
+        assertEquals("2.7 كلم · 2 سباحات · 1:10 ساعة", open<MainActivity>().totals())
+    }
+
     @Test fun aSwimThatIsDeletedHereDoesNotComeBackAsAnOlderOne() {
         val own = swim(9, 1500, 40)
         keep(own)

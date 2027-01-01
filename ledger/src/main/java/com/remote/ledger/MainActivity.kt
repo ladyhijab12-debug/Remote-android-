@@ -10,7 +10,6 @@ import android.widget.Toast
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
@@ -22,11 +21,10 @@ import com.remote.ledger.Ui.dh
 import com.remote.ledger.core.Ledger
 import com.remote.ledger.core.NoteParser
 import com.remote.ledger.core.Party
-import java.io.File
 import java.time.LocalDate
 
 /** Home: where the money is, and the buttons to everything else. */
-class MainActivity : AppCompatActivity() {
+class MainActivity : SecureActivity() {
 
     private enum class Period(val label: String) { TODAY("اليوم"), MONTH("هاد الشهر"), YEAR("هاد العام"), ALL("الكل") }
 
@@ -99,6 +97,11 @@ class MainActivity : AppCompatActivity() {
             addWeighted(Ui.button(this@MainActivity, "🤖  النص ديال Claude", Ui.DIM) { showClaudeText() }, 0)
             addWeighted(Ui.button(this@MainActivity, "💾  نسخة احتياطية", Ui.DIM) { exportBackup() }, 0)
         })
+        col.addFull(Ui.row(this).apply {
+            addWeighted(Ui.button(this@MainActivity, "🗑️  السلة", Ui.DIM) { openList(ListActivity.MODE_TRASH) }, 0)
+            addWeighted(Ui.button(this@MainActivity, "🗓️  نسخ الأيام", Ui.DIM) { showSnapshots() }, 0)
+            addWeighted(Ui.button(this@MainActivity, "🔒  الحماية", Ui.DIM) { showProtection() }, 0)
+        })
         col.addFull(Ui.text(this, "النسخة ${BuildConfigVersion.NAME}", 12f, Ui.DIM), 16)
     }
 
@@ -123,6 +126,11 @@ class MainActivity : AppCompatActivity() {
         }
         refresh()
         refreshCloud()
+        try {
+            Snapshots.takeDaily(this)
+        } catch (e: java.io.IOException) {
+            Toast.makeText(this, "ما قدرتش نحفظ نسخة اليوم: ${e.message}", Toast.LENGTH_LONG).show()
+        }
         DriveSync.requestSync(this, 0)   // fetch new notes from Claude each time the app opens
     }
 
@@ -255,7 +263,8 @@ class MainActivity : AppCompatActivity() {
             Period.YEAR -> today.withDayOfYear(1)
             Period.ALL -> null
         }
-        val s = Ledger.summary(LedgerDb.get(this).all(), from, null)
+        val all = LedgerDb.get(this).all()
+        val s = Ledger.summary(all, from, null)
 
         stats.removeAllViews()
         stats.addFull(Ui.statCard(this, "💵 الفلوس لي خاصها تكون فالصندوق", dh(s.cash),
@@ -268,6 +277,13 @@ class MainActivity : AppCompatActivity() {
                 openList(ListActivity.MODE_SUPPLIERS)
             })
         }, 4)
+
+        val late = Ledger.overdue(all, Party.CUSTOMER, today)
+        if (late.isNotEmpty()) {
+            stats.addFull(Ui.statCard(this, "⏰ فات الأجل ديالو (${late.size} زبون)", dh(late.sumOf { it.amount }), Ui.RED) {
+                openList(ListActivity.MODE_LATE)
+            }, 4)
+        }
 
         periodStats.removeAllViews()
         periodStats.addFull(Ui.row(this).apply {
@@ -301,15 +317,40 @@ class MainActivity : AppCompatActivity() {
         if (entries.isEmpty()) {
             Toast.makeText(this, "مازال ما كاين حتى عملية", Toast.LENGTH_SHORT).show(); return
         }
-        val dir = File(cacheDir, "export").apply { mkdirs() }
-        val file = File(dir, "hisabati-${LocalDate.now()}.txt")
-        file.writeText(NoteParser.format(entries))
-        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-        val send = Intent(Intent.ACTION_SEND)
-            .setType("text/plain")
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .putExtra(Intent.EXTRA_SUBJECT, file.name)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(send, "فين بغيتي تحفظ النسخة؟"))
+        val file = Share.newFile(this, "hisabati-${LocalDate.now()}.txt")
+        file.writeText(LedgerDb.get(this).backupText())
+        Share.file(this, file, "text/plain", "فين بغيتي تحفظ النسخة؟")
+    }
+
+    private fun showProtection() {
+        if (!AppLock.phoneHasLock(this)) {
+            AlertDialog.Builder(this).setTitle("🔒 الحماية")
+                .setMessage("التليفون ما فيهش قفل. دير كود ولا بصمة فـ Settings ديال التليفون، والتطبيق غادي يتسد بيهم بوحدو.")
+                .setPositiveButton("واخا", null).show()
+            return
+        }
+        val values = booleanArrayOf(AppLock.isOn(this), AppLock.hidesScreen(this))
+        AlertDialog.Builder(this)
+            .setTitle("🔒 الحماية")
+            .setMultiChoiceItems(arrayOf("سد التطبيق بالبصمة ولا الكود", "خبي الحسابات من تصاور الشاشة"), values) { _, i, on ->
+                if (i == 0) AppLock.setOn(this, on) else { AppLock.setHidesScreen(this, on); applyScreenHiding() }
+            }
+            .setPositiveButton("واخا", null)
+            .show()
+    }
+
+    /** The daily copies kept in the phone; choosing one shows what it would add before adding it. */
+    private fun showSnapshots() {
+        val files = Snapshots.list(this)
+        if (files.isEmpty()) {
+            Toast.makeText(this, "مازال ما كاينة حتى نسخة", Toast.LENGTH_SHORT).show(); return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("🗓️ نسخ الأيام لي فاتو")
+            .setItems(files.map { it.name.removePrefix("hisabati-").removeSuffix(".txt") }.toTypedArray()) { _, i ->
+                startActivity(Intent(this, ImportActivity::class.java).setAction(Intent.ACTION_VIEW)
+                    .setData(FileProvider.getUriForFile(this, "$packageName.files", files[i])))
+            }
+            .show()
     }
 }

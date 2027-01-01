@@ -11,7 +11,6 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import com.remote.ledger.Ui.addFull
 import com.remote.ledger.Ui.addWeighted
 import com.remote.ledger.Ui.dh
@@ -24,7 +23,9 @@ import java.time.format.DateTimeFormatter
  * from the Claude app ("Share" → حساباتي), or open a .txt file. Shows what will be added
  * before adding it; lines already imported are skipped.
  */
-class ImportActivity : AppCompatActivity() {
+class ImportActivity : SecureActivity() {
+
+    private companion object { const val MAX_BYTES = 5 * 1024 * 1024 }
 
     private lateinit var input: EditText
     private lateinit var preview: LinearLayout
@@ -98,7 +99,20 @@ class ImportActivity : AppCompatActivity() {
 
     private fun loadUri(uri: Uri) {
         try {
-            val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+            // A "file:" address sent by another app could point inside this app's private folder.
+            require(uri.scheme == "content") { "الملف ماشي من بلاصة مسموحة" }
+            val bytes = contentResolver.openInputStream(uri)!!.use { s ->
+                val out = java.io.ByteArrayOutputStream()
+                val part = ByteArray(64 * 1024)
+                while (true) {
+                    val n = s.read(part)
+                    if (n < 0) break
+                    out.write(part, 0, n)
+                    require(out.size() <= MAX_BYTES) { "الملف كبير بزاف" }
+                }
+                out.toByteArray()
+            }
+            val text = bytes.toString(Charsets.UTF_8)
             input.setText(text.removePrefix("﻿"))
             showPreview()
         } catch (e: Exception) {
@@ -117,13 +131,13 @@ class ImportActivity : AppCompatActivity() {
             return
         }
 
-        val existing = LedgerDb.get(this).all().mapNotNull { it.importKey }.toSet()
+        val existing = LedgerDb.get(this).knownKeys()
         val fresh = r.lines.filter { it.entry.importKey !in existing }
         val already = r.lines.size - fresh.size
 
         preview.addView(Ui.text(this, buildString {
             append("✅ ${fresh.size} عملية جديدة")
-            if (already > 0) append("   •   ↩️ $already سبق دخلتيهم")
+            if (already > 0) append("   •   ↩️ $already سبق دخلتيهم ولا مسحتيهم")
             if (r.errors.isNotEmpty()) append("   •   ⚠️ ${r.errors.size} سطر فيه مشكل")
         }, 15f, bold = true))
 
@@ -156,7 +170,7 @@ class ImportActivity : AppCompatActivity() {
     private fun doImport() {
         val r = parsed ?: return
         val go = {
-            val (added, skipped) = LedgerDb.get(this).import(r.entries)
+            val (added, skipped) = LedgerDb.get(this).importBackup(r)
             Toast.makeText(this, "تزادو $added عملية" + if (skipped > 0) "، تخطّيت $skipped مكرّرين" else "",
                 Toast.LENGTH_LONG).show()
             input.setText("")

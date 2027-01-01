@@ -90,6 +90,22 @@ object EntryDialog {
         }
         col.addFull(Ui.text(a, "التاريخ (ضغط باش تبدّلو)", 13f, Ui.DIM), 12); col.addFull(dateView, 0)
 
+        var due = existing?.due
+        val dueLabel = Ui.text(a, "⏰ فوقاش خاصو يتخلّص الكريدي؟ (اختياري)", 13f, Ui.DIM)
+        val dueView = Ui.text(a, "", 17f, Ui.BLUE).apply {
+            setPadding(0, (8 * a.resources.displayMetrics.density).toInt(), 0, 0)
+            fun show() { text = due?.let { "⏰ ${it.format(dateFormat)}" } ?: "⏰ بلا أجل — ضغط باش تختار" }
+            setOnClickListener {
+                val d = due ?: date.plusMonths(1)
+                DatePickerDialog(a, { _, y, m, day -> due = LocalDate.of(y, m + 1, day); show() },
+                    d.year, d.monthValue - 1, d.dayOfMonth).apply {
+                    setButton(android.content.DialogInterface.BUTTON_NEUTRAL, "بلا أجل") { _, _ -> due = null; show() }
+                }.show()
+            }
+            show()
+        }
+        col.addFull(dueLabel, 12); col.addFull(dueView, 0)
+
         val note = EditText(a).apply {
             hint = "السلعة، الكمية، أي ملاحظة"
             setText(existing?.note ?: "")
@@ -106,6 +122,7 @@ object EntryDialog {
             name.setAdapter(ArrayAdapter(a, android.R.layout.simple_dropdown_item_1line, names))
             val credit = if (type.canBeCredit) View.VISIBLE else View.GONE
             paidLabel.visibility = credit; paid.visibility = credit
+            dueLabel.visibility = credit; dueView.visibility = credit
         }
         group.check(buttons.getValue(type).id)
         group.addOnButtonCheckedListener { _, id, checked ->
@@ -124,7 +141,7 @@ object EntryDialog {
                 val total = NoteParser.parseAmount(amount.text.toString())
                 val paidText = paid.text.toString().trim()
                 val paidValue = if (!type.canBeCredit || paidText.isEmpty()) total else NoteParser.parseAmount(paidText)
-                val n = normalizeName(name.text.toString())
+                val n = normalizeName(name.text.toString().replace('|', '/'))
                 val error = when {
                     total == null || total <= 0 -> "كتب المبلغ"
                     paidValue == null || paidValue < 0 -> "المدفوع ماشي رقم"
@@ -143,7 +160,9 @@ object EntryDialog {
                 }
                 val e = Entry(
                     id = existing?.id ?: 0, date = date, type = type, name = finalName,
-                    amount = total!!, paid = paidValue!!, note = note.text.toString().trim(),
+                    amount = total!!, paid = paidValue!!,
+                    note = note.text.toString().trim().replace('\n', ' ').replace('|', '/'),
+                    due = due.takeIf { type.canBeCredit && paidValue < total },
                 )
                 if (existing == null) db.add(e) else db.update(e)
                 dialog.dismiss()

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: the phone's own backup takes the accounts only if it is end-to-end encrypted.
+     Settings (Google account, Drive file ids) are left out: on another phone they would be wrong. -->
+<full-backup-content>
+    <include domain="database" path="." requireFlags="clientSideEncryption" />
+    <include domain="file" path="snapshots/" requireFlags="clientSideEncryption" />
+    <include domain="database" path="." requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="snapshots/" requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

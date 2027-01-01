@@ -37,7 +37,7 @@ class MainActivity : AppCompatActivity() {
     /** New backup file (the user picks Google Drive in the file picker). */
     private val createCloudFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
-            CloudBackup.link(this, uri)
+            CloudBackup.link(this, uri, existing = false)
             CloudBackup.requestSave(this, 0)
             Toast.makeText(this, "تربط ✅ دابا كل تبديل كيتحفظ فـ Drive", Toast.LENGTH_LONG).show()
             refreshCloud()
@@ -47,7 +47,7 @@ class MainActivity : AppCompatActivity() {
     /** Existing backup (new phone): link to it and bring its operations back. */
     private val openCloudFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            CloudBackup.link(this, uri)
+            CloudBackup.link(this, uri, existing = true)
             refreshCloud()
             startActivity(Intent(this, ImportActivity::class.java).setAction(Intent.ACTION_VIEW).setData(uri))
         }

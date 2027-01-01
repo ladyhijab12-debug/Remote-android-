@@ -17,7 +17,22 @@ object NoteParser {
 
     data class Line(val lineNumber: Int, val entry: Entry)
     data class Error(val lineNumber: Int, val text: String, val message: String)
-    data class Result(val lines: List<Line>, val errors: List<Error>) {
+
+    /**
+     * [trashed] and [retiredKeys] are only found in backups: deleted operations, and the keys of
+     * operations that were deleted or edited, so an old note does not bring them back.
+     * [expected] is the number of operations the header of a backup announces.
+     */
+    data class Result(
+        val lines: List<Line>,
+        val errors: List<Error>,
+        val trashed: List<Entry> = emptyList(),
+        val retiredKeys: Set<String> = emptySet(),
+        val expected: Int? = null,
+    ) {
+        /** True if this is a whole backup: nothing missing and nothing unreadable. */
+        val complete: Boolean get() = errors.isEmpty() && expected == lines.size
+
         val entries: List<Entry> get() = lines.map { it.entry }
     }
 
@@ -41,9 +56,29 @@ object NoteParser {
         val lines = mutableListOf<Line>()
         val errors = mutableListOf<Error>()
         val seen = HashMap<String, Int>()
+        val trashed = mutableListOf<Entry>()
+        val retired = mutableSetOf<String>()
+        var expected: Int? = null
 
         text.lines().forEachIndexed { index, raw ->
             val lineNumber = index + 1
+            val line = raw.trim()
+            if (line.startsWith("#")) {
+                when {
+                    line.startsWith(HEADER) ->
+                        expected = Regex("\\d+").find(line)?.value?.toIntOrNull()
+                    line.startsWith(RETIRED) ->
+                        retired += line.removePrefix(RETIRED).split(' ').filter { it.isNotEmpty() }
+                    line.startsWith(TRASHED) -> splitFields(line.removePrefix(TRASHED))?.let {
+                        try {
+                            trashed += parseFields(it, today)
+                        } catch (e: IllegalArgumentException) {
+                            errors += Error(lineNumber, line, e.message ?: "سطر غير مفهوم")
+                        }
+                    }
+                }
+                return@forEachIndexed
+            }
             val fields = splitFields(raw) ?: return@forEachIndexed
             try {
                 val entry = parseFields(fields, today)
@@ -54,7 +89,7 @@ object NoteParser {
                 errors += Error(lineNumber, raw.trim(), e.message ?: "سطر غير مفهوم")
             }
         }
-        return Result(lines, errors)
+        return Result(lines, errors, trashed, retired, expected)
     }
 
     /** Fields of a data line, or null for lines that are not operations (empty, comments, headers, table rules). */
@@ -92,7 +127,10 @@ object NoteParser {
         val paidField = f.getOrElse(4) { "" }
         val paid = if (!type.canBeCredit) amount else parsePaid(paidField, amount)
         if (paid < 0 || paid > amount) throw IllegalArgumentException("المدفوع ($paidField) أكبر من المبلغ")
-        val note = f.drop(5).filter { it.isNotEmpty() }.joinToString(" | ")
+        var extra = f.drop(5).filter { it.isNotEmpty() }
+        val due = extra.lastOrNull()?.takeIf { it.startsWith(DUE) }?.let { parseDate(it.removePrefix(DUE).ifBlank { "?" }, today) }
+        if (due != null) extra = extra.dropLast(1)
+        val note = extra.joinToString(" | ")
 
         if (name.isEmpty()) {
             name = when {
@@ -103,7 +141,8 @@ object NoteParser {
                 else -> throw IllegalArgumentException("خاص الاسم ديال لي خلّص / تخلّص")
             }
         }
-        return Entry(date = date, type = type, name = name, amount = amount, paid = paid, note = note)
+        return Entry(date = date, type = type, name = name, amount = amount, paid = paid, note = note,
+            due = due.takeIf { type.canBeCredit && paid < amount })
     }
 
     private fun parsePaid(field: String, amount: Long): Long {
@@ -177,12 +216,29 @@ object NoteParser {
     fun format(entries: List<Entry>): String = buildString {
         appendLine("# حساباتي — ${entries.size} عملية")
         appendLine("التاريخ | النوع | الاسم | المبلغ | المدفوع | ملاحظة")
-        for (e in entries) {
-            val paid = if (e.type.canBeCredit) Money.plain(e.paid) else ""
-            appendLine(listOf(e.date, e.type.label, e.name, Money.plain(e.amount), paid, e.note.replace('\n', ' '))
-                .joinToString(" | "))
-        }
+        for (e in entries) appendLine(formatLine(e))
     }
+
+    private fun formatLine(e: Entry): String {
+        val paid = if (e.type.canBeCredit) Money.plain(e.paid) else ""
+        val fields = listOf(e.date, e.type.label, e.name.replace('|', '/'), Money.plain(e.amount), paid, e.note.replace('\n', ' '))
+        return (if (e.due != null) fields + "$DUE${e.due}" else fields).joinToString(" | ")
+    }
+
+    /** [format], followed by what older versions of the app skip as comments. */
+    fun formatBackup(active: List<Entry>, trashed: List<Entry>, retiredKeys: Collection<String>): String = buildString {
+        append(format(active))
+        for (e in trashed) appendLine("$TRASHED ${formatLine(e)}")
+        // Keys ending in #1 are worked out again from the lines; the others would be lost.
+        val keys = retiredKeys + trashed.mapNotNull { it.importKey } +
+            active.mapNotNull { it.importKey }.filter { !it.endsWith("#1") }
+        keys.distinct().chunked(50).forEach { appendLine("$RETIRED ${it.joinToString(" ")}") }
+    }
+
+    private const val HEADER = "# حساباتي —"
+    private const val TRASHED = "# سلة |"
+    private const val RETIRED = "# مفاتيح:"
+    private const val DUE = "أجل:"
 
     /** Text to give Claude once, so it writes the notes in a form this app understands. */
     const val CLAUDE_INSTRUCTIONS = """من دابا، كل مرة نقول ليك شي عملية ديال البيع ولا الشرا ولا الكريدي، سجّلها ليا فسطر بهاد الشكل بالضبط:
@@ -200,6 +256,7 @@ object NoteParser {
 - المبلغ: المبلغ الكامل بالدرهم، غير الرقم
 - المدفوع (غير للبيع والشراء): شحال تخلّص دابا. خليه خاوي إلا تخلّص كامل، وكتب كريدي إلا ما تخلّص والو
 - ملاحظة: السلعة والكمية ولا أي تفصيل
+- الأجل (اختياري): إلا قلت ليك فوقاش غادي يتخلّص الكريدي، زيد فاللخر | أجل:15/01/2027
 
 مثال:
 09/12/2026 | بيع | أحمد البقال | 1200 | 500 | 20 قرعة زيت

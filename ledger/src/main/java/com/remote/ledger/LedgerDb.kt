@@ -9,9 +9,13 @@ import com.remote.ledger.core.NoteParser
 import com.remote.ledger.core.TxType
 import java.time.LocalDate
 
-/** All operations live in one SQLite table on the phone. */
+/**
+ * All operations live in one SQLite table on the phone. Deleting only marks a row as deleted, so it
+ * can be restored. retired_keys holds the import keys of operations that were edited or deleted
+ * elsewhere, so the Claude note they came from does not add them again.
+ */
 class LedgerDb private constructor(private val appContext: Context) :
-    SQLiteOpenHelper(appContext, "ledger.db", null, 1) {
+    SQLiteOpenHelper(appContext, "ledger.db", null, 2) {
 
     /** Every change is copied to the cloud file, if one is linked. */
     private fun changed() = CloudBackup.requestSave(appContext)
@@ -27,16 +31,42 @@ class LedgerDb private constructor(private val appContext: Context) :
                 paid INTEGER NOT NULL,
                 note TEXT NOT NULL DEFAULT '',
                 import_key TEXT UNIQUE,
-                created INTEGER NOT NULL
+                created INTEGER NOT NULL,
+                due TEXT,
+                deleted INTEGER
             )"""
         )
+        db.execSQL("CREATE TABLE retired_keys (import_key TEXT PRIMARY KEY)")
         db.execSQL("CREATE INDEX entries_name ON entries(name)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE entries ADD COLUMN due TEXT")
+            db.execSQL("ALTER TABLE entries ADD COLUMN deleted INTEGER")
+            db.execSQL("CREATE TABLE retired_keys (import_key TEXT PRIMARY KEY)")
+        }
+    }
 
-    fun all(): List<Entry> = readableDatabase.query(
-        "entries", null, null, null, null, null, "date DESC, id DESC"
+    fun all(): List<Entry> = select("deleted IS NULL", "date DESC, id DESC")
+
+    /** Deleted operations, last deleted first. */
+    fun trashed(): List<Entry> = select("deleted IS NOT NULL", "deleted DESC, id DESC")
+
+    private fun retiredKeys(): Set<String> = readableDatabase.rawQuery("SELECT import_key FROM retired_keys", null).use { c ->
+        buildSet { while (c.moveToNext()) add(c.getString(0)) }
+    }
+
+    /** Import keys that would be skipped: already in the accounts, in the trash, or edited since. */
+    fun knownKeys(): Set<String> = (all() + trashed()).mapNotNull { it.importKey }.toSet() + retiredKeys()
+
+    fun isEmpty(): Boolean = readableDatabase.rawQuery("SELECT 1 FROM entries LIMIT 1", null).use { !it.moveToFirst() }
+
+    /** Everything worth keeping, as the text of a backup file. */
+    fun backupText(): String = NoteParser.formatBackup(all().reversed(), trashed().reversed(), retiredKeys())
+
+    private fun select(where: String, order: String): List<Entry> = readableDatabase.query(
+        "entries", null, where, null, null, null, order
     ).use { c ->
         val out = ArrayList<Entry>(c.count)
         while (c.moveToNext()) {
@@ -49,6 +79,7 @@ class LedgerDb private constructor(private val appContext: Context) :
                 paid = c.getLong(c.getColumnIndexOrThrow("paid")),
                 note = c.getString(c.getColumnIndexOrThrow("note")),
                 importKey = c.getString(c.getColumnIndexOrThrow("import_key")),
+                due = c.getString(c.getColumnIndexOrThrow("due"))?.let(LocalDate::parse),
             )
         }
         out
@@ -62,6 +93,7 @@ class LedgerDb private constructor(private val appContext: Context) :
         put("paid", e.paid)
         put("note", e.note)
         put("import_key", e.importKey)
+        put("due", e.due?.toString())
         put("created", System.currentTimeMillis())
     }
 
@@ -86,8 +118,17 @@ class LedgerDb private constructor(private val appContext: Context) :
         writableDatabase.insert("entries", null, values(e.copy(importKey = freeKey(e, -1)))).also { changed() }
 
     fun update(e: Entry) {
+        val db = writableDatabase
         val v = values(e.copy(importKey = freeKey(e, e.id))).apply { remove("created") }
-        writableDatabase.update("entries", v, "id = ?", arrayOf(e.id.toString()))
+        db.beginTransaction()
+        try {
+            val id = arrayOf(e.id.toString())
+            db.execSQL("INSERT OR IGNORE INTO retired_keys SELECT import_key FROM entries WHERE id = ? AND import_key IS NOT NULL", id)
+            db.update("entries", v, "id = ?", id)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
         changed()
     }
 
@@ -97,7 +138,9 @@ class LedgerDb private constructor(private val appContext: Context) :
         var added = 0
         db.beginTransaction()
         try {
+            val retired = retiredKeys()
             for (e in entries) {
+                if (e.importKey in retired) continue
                 if (db.insertWithOnConflict("entries", null, values(e), SQLiteDatabase.CONFLICT_IGNORE) != -1L) added++
             }
             db.setTransactionSuccessful()
@@ -108,8 +151,37 @@ class LedgerDb private constructor(private val appContext: Context) :
         return added to entries.size - added
     }
 
-    fun delete(id: Long) {
-        writableDatabase.delete("entries", "id = ?", arrayOf(id.toString()))
+    /**
+     * Brings back a backup: its operations, its trash, and the keys that must not come back.
+     * Nothing already on the phone is changed. Returns (added, skipped).
+     */
+    fun importBackup(r: NoteParser.Result, notify: Boolean = true): Pair<Int, Int> {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val result = import(r.entries, notify = false)
+            val known = trashed().map { it.copy(id = 0, importKey = null) }.toMutableList()
+            for (e in r.trashed) {
+                if (known.remove(e.copy(importKey = null))) continue // the same backup read twice
+                val v = values(e.copy(importKey = freeKey(e, -1))).apply { put("deleted", System.currentTimeMillis()) }
+                db.insertOrThrow("entries", null, v)
+            }
+            for (k in r.retiredKeys) db.execSQL("INSERT OR IGNORE INTO retired_keys VALUES (?)", arrayOf(k))
+            db.setTransactionSuccessful()
+            if (result.first > 0 && notify) changed()
+            return result
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** Moves an operation to the trash; it stops counting but is never lost. */
+    fun delete(id: Long) = setDeleted(id, System.currentTimeMillis())
+
+    fun restore(id: Long) = setDeleted(id, null)
+
+    private fun setDeleted(id: Long, time: Long?) {
+        writableDatabase.update("entries", ContentValues().apply { put("deleted", time) }, "id = ?", arrayOf(id.toString()))
         changed()
     }
 

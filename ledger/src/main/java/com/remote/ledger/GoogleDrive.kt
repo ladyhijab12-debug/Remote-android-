@@ -13,6 +13,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+/** What the sync needs from Drive (replaced by a fake one in tests). */
+interface DriveApi {
+    fun findFolders(name: String): List<GoogleDrive.DriveFile>
+    fun filesIn(folderId: String): List<GoogleDrive.DriveFile>
+    fun findByName(name: String): List<GoogleDrive.DriveFile>
+    fun download(id: String): String
+    fun create(name: String, text: String): String
+    fun update(id: String, text: String)
+}
+
 /**
  * The user's Google Drive, reached with their Google account (chosen once in the app).
  * - drive.file: create and update the app's own backup file.
@@ -20,6 +30,16 @@ import java.net.URLEncoder
  * All network calls block: call them from a background thread.
  */
 object GoogleDrive {
+    /** The real Drive, with an access token. */
+    class Session(private val token: String) : DriveApi {
+        override fun findFolders(name: String) = GoogleDrive.findFolders(token, name)
+        override fun filesIn(folderId: String) = GoogleDrive.filesIn(token, folderId)
+        override fun findByName(name: String) = GoogleDrive.findByName(token, name)
+        override fun download(id: String) = GoogleDrive.download(token, id)
+        override fun create(name: String, text: String) = GoogleDrive.create(token, name, text)
+        override fun update(id: String, text: String) = GoogleDrive.update(token, id, text)
+    }
+
     private val SCOPES = listOf(
         Scope("https://www.googleapis.com/auth/drive.file"),
         Scope("https://www.googleapis.com/auth/drive.readonly"),

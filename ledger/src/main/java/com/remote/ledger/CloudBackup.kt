@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import com.remote.ledger.core.NoteParser
+import java.time.LocalDate
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -22,6 +23,7 @@ object CloudBackup {
     private const val KEY_NAME = "name"
     private const val KEY_LAST_OK = "last_ok"
     private const val KEY_ERROR = "error"
+    private const val KEY_RESTORE = "restore_first" // nothing is written before the old file was read back
 
     private val executor = Executors.newSingleThreadScheduledExecutor()
     private var pending: ScheduledFuture<*>? = null
@@ -46,8 +48,11 @@ object CloudBackup {
 
     fun linkedUri(ctx: Context): Uri? = prefs(ctx).getString(KEY_URI, null)?.let(Uri::parse)
 
-    /** Remembers [uri] (picked with CreateDocument or OpenDocument) and keeps access to it after restarts. */
-    fun link(ctx: Context, uri: Uri) {
+    /**
+     * Remembers [uri] (picked with CreateDocument or OpenDocument) and keeps access to it after restarts.
+     * [existing]: the file already holds a backup, which is read back before anything is written to it.
+     */
+    fun link(ctx: Context, uri: Uri, existing: Boolean) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         try {
             ctx.contentResolver.takePersistableUriPermission(uri, flags)
@@ -56,7 +61,8 @@ object CloudBackup {
         }
         val name = ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "hisabati.txt"
-        prefs(ctx).edit().putString(KEY_URI, uri.toString()).putString(KEY_NAME, name).remove(KEY_ERROR).apply()
+        prefs(ctx).edit().putString(KEY_URI, uri.toString()).putString(KEY_NAME, name)
+            .putBoolean(KEY_RESTORE, existing).remove(KEY_ERROR).apply()
     }
 
     fun unlink(ctx: Context) {
@@ -85,8 +91,20 @@ object CloudBackup {
         val uri = linkedUri(ctx) ?: return
         val p = prefs(ctx)
         try {
-            val text = NoteParser.format(LedgerDb.get(ctx).all().reversed())
-            val bytes = text.toByteArray(Charsets.UTF_8)
+            val db = LedgerDb.get(ctx)
+            if (p.getBoolean(KEY_RESTORE, false)) {
+                val old = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    ?: throw IllegalStateException("ما قدرتش نقرا الملف")
+                if (old.isNotBlank()) {
+                    val r = NoteParser.parse(old, LocalDate.now())
+                    db.importBackup(r, notify = false)
+                    if (!r.complete) throw IllegalStateException(
+                        "النسخة لي فهاد الملف ناقصة ولا فيها سطور ما مفهومينش. ما كتبتش فوقها. اربط مع ملف جديد.")
+                }
+                p.edit().putBoolean(KEY_RESTORE, false).apply()
+            }
+            if (db.isEmpty()) return
+            val bytes = db.backupText().toByteArray(Charsets.UTF_8)
             val out = try {
                 ctx.contentResolver.openOutputStream(uri, "wt")
             } catch (_: Exception) {

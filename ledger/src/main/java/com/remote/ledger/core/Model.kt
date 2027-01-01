@@ -40,6 +40,8 @@ data class Entry(
     val paid: Long,
     val note: String = "",
     val importKey: String? = null,
+    /** When the unpaid part should be paid (sales and purchases on credit only). */
+    val due: LocalDate? = null,
 ) {
     /** What this operation adds to the other party's balance (positive = they owe us / we owe them). */
     val creditChange: Long

@@ -14,7 +14,8 @@ import java.util.concurrent.TimeUnit
  * - pulls the notes Claude saves in the "حساباتي - من Claude" folder (each file once,
  *   again only if it changed; lines already in the app are skipped anyway);
  * - pushes every operation to one backup file, "حساباتي - نسخة احتياطية.txt".
- * On first sign-in the backup is read back, so a new phone gets everything.
+ * After signing in, the backup is read back before anything is written, so a new phone gets
+ * everything and a lost connection never leaves a half-empty backup.
  */
 object DriveSync {
     const val CLAUDE_FOLDER = "حساباتي - من Claude"
@@ -26,6 +27,7 @@ object DriveSync {
     private const val KEY_SEEN = "seen"          // "fileId@modifiedTime" of Claude files already imported
     private const val KEY_LAST_OK = "last_ok"
     private const val KEY_ERROR = "error"
+    private const val KEY_RESTORE = "restore_first"
     private const val KEY_LAST_PULLED = "last_pulled"
 
     private val executor = Executors.newSingleThreadScheduledExecutor()
@@ -55,13 +57,8 @@ object DriveSync {
         executor.execute {
             try {
                 val email = GoogleDrive.email(token)
-                prefs(app).edit().clear().putString(KEY_EMAIL, email).apply()
-                GoogleDrive.findByName(token, BACKUP_NAME).firstOrNull()?.let { backup ->
-                    prefs(app).edit().putString(KEY_BACKUP_ID, backup.id).apply()
-                    val r = NoteParser.parse(GoogleDrive.download(token, backup.id), LocalDate.now())
-                    LedgerDb.get(app).import(r.entries, notify = false)
-                }
-                runSync(app, token)
+                startAccount(app, email)
+                runSync(app, GoogleDrive.Session(token))
             } catch (e: Exception) {
                 fail(app, e)
             }
@@ -81,7 +78,7 @@ object DriveSync {
             pending = executor.schedule(Runnable {
                 val email = prefs(app).getString(KEY_EMAIL, null) ?: return@Runnable
                 try {
-                    runSync(app, GoogleDrive.silentToken(app, email))
+                    runSync(app, GoogleDrive.Session(GoogleDrive.silentToken(app, email)))
                 } catch (e: Exception) {
                     fail(app, e)
                 }
@@ -89,30 +86,54 @@ object DriveSync {
         }
     }
 
-    private fun runSync(app: Context, token: String) {
+    internal fun startAccount(app: Context, email: String) {
+        prefs(app).edit().clear().putString(KEY_EMAIL, email).putBoolean(KEY_RESTORE, true).commit()
+    }
+
+    /**
+     * Reads back every backup found (a failed restore in an older version could leave two).
+     * The newest one is written to from now on, unless part of it could not be read: then it is
+     * left as it is and a new file is made.
+     */
+    private fun restoreBackup(app: Context, drive: DriveApi) {
+        var backupId: String? = null
+        drive.findByName(BACKUP_NAME).sortedByDescending { it.modifiedTime }.forEachIndexed { i, f ->
+            val r = NoteParser.parse(drive.download(f.id), LocalDate.now())
+            LedgerDb.get(app).importBackup(r, notify = false)
+            if (i == 0 && r.complete) backupId = f.id
+        }
+        prefs(app).edit().putString(KEY_BACKUP_ID, backupId).putBoolean(KEY_RESTORE, false).commit()
+    }
+
+    internal fun runSync(app: Context, drive: DriveApi) {
         val p = prefs(app)
         val db = LedgerDb.get(app)
+
+        // 0. First time with this account: nothing is written until the old backup was read.
+        if (p.getBoolean(KEY_RESTORE, false)) restoreBackup(app, drive)
 
         // 1. Notes from Claude.
         var added = 0
         val seen = p.getStringSet(KEY_SEEN, emptySet())!!.toMutableSet()
-        for (folder in GoogleDrive.findFolders(token, CLAUDE_FOLDER)) {
-            for (f in GoogleDrive.filesIn(token, folder.id)) {
+        for (folder in drive.findFolders(CLAUDE_FOLDER)) {
+            for (f in drive.filesIn(folder.id)) {
                 val mark = "${f.id}@${f.modifiedTime}"
                 if (mark in seen) continue
-                val r = NoteParser.parse(GoogleDrive.download(token, f.id), LocalDate.now())
+                val r = NoteParser.parse(drive.download(f.id), LocalDate.now())
                 added += db.import(r.entries, notify = false).first
                 seen += mark
             }
         }
 
         // 2. Backup of everything.
-        val text = NoteParser.format(db.all().reversed())
         val id = p.getString(KEY_BACKUP_ID, null)
-        val newId = try {
-            if (id != null) { GoogleDrive.update(token, id, text); id } else GoogleDrive.create(token, BACKUP_NAME, text)
-        } catch (e: GoogleDrive.HttpError) {
-            if (e.code == 404) GoogleDrive.create(token, BACKUP_NAME, text) else throw e
+        val newId = if (db.isEmpty()) id else { // an empty ledger never replaces a backup
+            val text = db.backupText()
+            try {
+                if (id != null) { drive.update(id, text); id } else drive.create(BACKUP_NAME, text)
+            } catch (e: GoogleDrive.HttpError) {
+                if (e.code == 404) drive.create(BACKUP_NAME, text) else throw e
+            }
         }
 
         p.edit().putStringSet(KEY_SEEN, seen).putString(KEY_BACKUP_ID, newId)

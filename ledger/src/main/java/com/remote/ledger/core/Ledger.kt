@@ -44,6 +44,39 @@ object Ledger {
             }
             .sortedWith(compareByDescending<Balance> { it.balance }.thenByDescending { it.lastDate })
 
+    /** What [name] should already have paid: [amount] is past its due date, the oldest since [oldestDue]. */
+    data class Overdue(val name: String, val amount: Long, val oldestDue: LocalDate, val daysLate: Long)
+
+    /** Who is late, longest delay first. Payments settle the oldest credit first. */
+    fun overdue(all: List<Entry>, party: Party, today: LocalDate): List<Overdue> =
+        all.filter { it.type.party == party }.groupBy { it.name }.mapNotNull { (name, list) ->
+            var paidBack = -list.filter { it.creditChange < 0 }.sumOf { it.creditChange }
+            var late = 0L
+            var oldest: LocalDate? = null
+            for (e in list.filter { it.creditChange > 0 }.sortedWith(compareBy<Entry> { it.date }.thenBy { it.id })) {
+                val settled = minOf(paidBack, e.creditChange)
+                paidBack -= settled
+                val left = e.creditChange - settled
+                val due = e.due ?: continue
+                if (left > 0 && due.isBefore(today)) {
+                    late += left
+                    if (oldest == null || due.isBefore(oldest)) oldest = due
+                }
+            }
+            oldest?.let { Overdue(name, late, it, java.time.temporal.ChronoUnit.DAYS.between(it, today)) }
+        }.sortedWith(compareBy<Overdue> { it.oldestDue }.thenByDescending { it.amount })
+
+    /** Polite message asking a customer to pay; the user reads it and sends it. */
+    fun reminderText(name: String, balance: Long, late: Overdue?): String = buildString {
+        appendLine("السلام عليكم $name،")
+        appendLine("كنفكروك بلي الباقي عليك فالحساب هو ${Money.format(balance)} درهم.")
+        if (late != null) {
+            val d = late.oldestDue.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            appendLine("منهم ${Money.format(late.amount)} درهم فات الأجل ديالهم (من ${Money.LTR_START}$d${Money.LTR_END}).")
+        }
+        append("شكرا بزاف 🙏")
+    }
+
     /** Operations of one customer/supplier, oldest first, with the balance after each. */
     fun statement(all: List<Entry>, name: String, party: Party): List<StatementLine> {
         var running = 0L

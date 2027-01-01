@@ -1,5 +1,5 @@
 package com.remote.ledger
 
 object BuildConfigVersion {
-    const val NAME = "1.3"
+    const val NAME = "2.0"
 }
